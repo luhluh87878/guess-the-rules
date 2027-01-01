@@ -379,6 +379,24 @@
               <li><strong>斷線重連 vs 主動退出</strong>：網路斷線可隨時重連並保留草稿；主動退出則立即棄權且無法重連，該場不納入長期統計。</li>
             </ul>
           </section>
+          <section class="rule-doc-sec">
+            <h4>5. 運算範例</h4>
+            <div class="example-box">
+              <strong>範例 A：隱藏規則依序運算（不先乘除後加減）</strong>
+              <p>初始數值為 <code>10</code>，隱藏規則順序為 <code>+1</code> → <code>+2</code> → <code>×3</code> → <code>−4</code> → <code>÷5</code>。</p>
+              <p>計算過程：<code>10 → 11 → 13 → 39 → 35 → 7</code>，開局基礎結果為 <strong>7</strong>。</p>
+            </div>
+            <div class="example-box">
+              <strong>範例 B：玩家猜測如何改變結果</strong>
+              <p>延續初始數值 <code>1</code>、隱藏規則 <code>+1, +2, +3, +4, +5</code>。</p>
+              <p>四位玩家依序提交：玩家 1 <code>+3</code>（猜中暫停）、玩家 2 <code>×3</code>（猜錯加入）、玩家 3 <code>+1</code>（猜中暫停）、玩家 4 <code>×6</code>（猜錯加入）。</p>
+              <p>計算過程：先執行未暫停的 <code>+2, +4, +5</code>（<code>1 + 2 + 4 + 5 = 12</code>），再依玩家順序接上猜錯的 <code>×3</code>、<code>×6</code> → <code>12 × 3 × 6 = 216</code>。</p>
+            </div>
+            <div class="example-box">
+              <strong>範例 C：精確分數顯示</strong>
+              <p>若運算結果為 <code>10 ÷ 3</code>，會直接顯示為約分後的分數 <strong>10/3</strong>（或如 <code>−7/2</code>），不轉換為小數。</p>
+            </div>
+          </section>
         </div>
       </div>
     </div>
