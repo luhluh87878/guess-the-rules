@@ -428,10 +428,76 @@ function renderFullEditor() {
     const rule = ruleId ? getRuleById(ruleId) : null;
     const box = document.createElement('div');
     box.className = `slot-box ${state.activeSlotIdx === idx ? 'active' : ''} ${rule ? 'filled' : ''}`;
-    box.onclick = () => {
-      state.activeSlotIdx = idx;
-      renderFullEditor();
+    box.dataset.slotIdx = String(idx);
+
+    let pressTimer = null;
+    let isDragging = false;
+    let dropTargetIdx = null;
+    let startX = 0;
+    let startY = 0;
+
+    const cleanupDrag = () => {
+      clearTimeout(pressTimer);
+      pressTimer = null;
+      box.classList.remove('slot-dragging');
+      container.querySelectorAll('.slot-drop-target').forEach(el => el.classList.remove('slot-drop-target'));
     };
+
+    box.addEventListener('pointerdown', e => {
+      if (e.target.closest('.slot-mini-btn')) return;
+      startX = e.clientX;
+      startY = e.clientY;
+      isDragging = false;
+      dropTargetIdx = null;
+
+      pressTimer = setTimeout(() => {
+        isDragging = true;
+        box.classList.add('slot-dragging');
+        try { box.setPointerCapture(e.pointerId); } catch {}
+      }, 240);
+    });
+
+    box.addEventListener('pointermove', e => {
+      if (!isDragging) {
+        if (pressTimer && Math.hypot(e.clientX - startX, e.clientY - startY) > 12) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+        return;
+      }
+      const els = document.elementsFromPoint(e.clientX, e.clientY);
+      const hoveredSlot = els.find(el => el.classList?.contains('slot-box') && Number(el.dataset.slotIdx) !== idx);
+      container.querySelectorAll('.slot-drop-target').forEach(el => el.classList.remove('slot-drop-target'));
+      if (hoveredSlot) {
+        dropTargetIdx = Number(hoveredSlot.dataset.slotIdx);
+        hoveredSlot.classList.add('slot-drop-target');
+      } else {
+        dropTargetIdx = null;
+      }
+    });
+
+    box.addEventListener('pointerup', () => {
+      if (isDragging) {
+        const target = dropTargetIdx;
+        cleanupDrag();
+        isDragging = false;
+        if (target !== null && target !== idx) {
+          [state.fullDraftLocal[idx], state.fullDraftLocal[target]] = [state.fullDraftLocal[target], state.fullDraftLocal[idx]];
+          state.activeSlotIdx = target;
+          showToast(`已調換第 ${idx + 1} 步與第 ${target + 1} 步`);
+        }
+        renderFullEditor();
+      } else {
+        cleanupDrag();
+        state.activeSlotIdx = idx;
+        renderFullEditor();
+      }
+    });
+
+    box.addEventListener('pointercancel', () => {
+      isDragging = false;
+      cleanupDrag();
+    });
 
     const idxEl = document.createElement('span');
     idxEl.className = 'slot-index';
