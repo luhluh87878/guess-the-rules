@@ -42,7 +42,7 @@
           <div class="mode-buttons">
             <button id="btn-join-public" class="mode-btn mode-primary">
               <strong>公開配對</strong>
-              <span>2～6 人 · 初始值 -20 ~ 20</span>
+              <span>2～6 人 · 初始值 -20 ~ 20（不含 0）</span>
             </button>
             <button id="btn-create-private" class="mode-btn mode-accent">
               <strong>建立私人房間</strong>
@@ -351,7 +351,7 @@
         <div class="rules-modal-body">
           <section class="rule-doc-sec">
             <h4>1. 遊戲目標</h4>
-            <p>系統從 <strong>103 條固定規則庫</strong>（加法 <code>+1～+17</code>、減法 <code>−1～−17</code>、乘法 <code>×−17～×17</code> 含 <code>×0</code>、除法 <code>÷−17～÷−1, ÷1～÷17</code>）中抽取 <strong>5 條不重複規則</strong>並隨機排列順序（同類型最多 2 條），再產生一個整數作為初始數值。</p>
+            <p>系統從 <strong>103 條固定規則庫</strong>（加法 <code>+1～+17</code>、減法 <code>−1～−17</code>、乘法 <code>×−17～×17</code> 含 <code>×0</code>、除法 <code>÷−17～÷−1, ÷1～÷17</code>）中抽取 <strong>5 條不重複規則</strong>並隨機排列順序（同類型最多 2 條），再產生一個<strong>非零整數</strong>作為初始數值。</p>
             <p>開局第 1 輪即會公開「初始數值」與「5 條隱藏規則依序運算的基礎結果」。玩家需透過每輪觀察運算結果變化，推理出<strong>完整的 5 條隱藏規則與正確排列順序</strong>。</p>
           </section>
           <section class="rule-doc-sec">

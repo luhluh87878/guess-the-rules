@@ -8,7 +8,16 @@ import { recordPlayerGameStats } from './firebase.js';
 export const DEFAULT_ROUND_MS = 120_000;
 export const NO_HUMAN_VANISH_MS = 5 * 60_000;
 
-function randomIntInclusive(min, max) {
+function randomNonZeroIntInclusive(min, max) {
+  if (min === 0 && max === 0) {
+    throw new Error('初始數值範圍不可僅為 0');
+  }
+  if (min <= 0 && max >= 0) {
+    const count = max - min; // excludes 0
+    const idx = Math.floor(Math.random() * count);
+    const val = min + idx;
+    return val >= 0 ? val + 1 : val;
+  }
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
@@ -211,6 +220,9 @@ export class RoomManager {
     if (Number.isNaN(minV) || Number.isNaN(maxV) || minV > maxV) {
       throw new Error('初始數值下限必須小於或等於上限');
     }
+    if (minV === 0 && maxV === 0) {
+      throw new Error('初始數值不可為 0，請調整範圍');
+    }
     room.minInitial = minV;
     room.maxInitial = maxV;
     this.onBroadcast(room);
@@ -265,7 +277,7 @@ export class RoomManager {
     }
 
     room.status = 'playing';
-    room.initialValue = randomIntInclusive(room.minInitial, room.maxInitial);
+    room.initialValue = randomNonZeroIntInclusive(room.minInitial, room.maxInitial);
     room.hiddenRules = drawHiddenRules();
     room.baselineResult = serializeRational(
       applyRuleSequence(

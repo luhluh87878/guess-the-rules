@@ -159,3 +159,16 @@ test('AI deduction engine returns valid singleGuess across all 4 difficulties', 
     assert.ok(typeof move.singleGuess === 'string' && move.singleGuess.length > 0);
   }
 });
+
+test('Initial value is never 0 and [0, 0] range is rejected', () => {
+  const rm = new RoomManager();
+  for (let i = 0; i < 30; i++) {
+    const r = rm.createRoom({ mode: 'solo', hostPlayer: { id: 'h1', name: 'Host' }, minInitial: -1, maxInitial: 1 });
+    rm.startGame(r.id, 'h1');
+    assert.notEqual(r.initialValue, 0);
+    rm._destroyRoom(r.id);
+  }
+  const r2 = rm.createRoom({ mode: 'solo', hostPlayer: { id: 'h1', name: 'Host' } });
+  assert.throws(() => rm.updateSettings(r2.id, 'h1', { minInitial: 0, maxInitial: 0 }));
+  rm._destroyRoom(r2.id);
+});
