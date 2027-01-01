@@ -187,7 +187,8 @@ wss.on('connection', ws => {
             mode: msg.mode === 'solo' ? 'solo' : msg.mode === 'public' ? 'public' : 'private',
             hostPlayer: { id: meta.clientId, uid: meta.uid, name: meta.name },
             minInitial: msg.minInitial ?? -20,
-            maxInitial: msg.maxInitial ?? 20
+            maxInitial: msg.maxInitial ?? 20,
+            ruleCount: msg.ruleCount
           });
           meta.roomId = room.id;
           sendWs(ws, { type: 'room_state', room: roomManager.sanitizeRoomForClient(room, meta.clientId) });
@@ -244,7 +245,8 @@ wss.on('connection', ws => {
           if (!meta.roomId) return;
           roomManager.updateSettings(meta.roomId, meta.clientId, {
             minInitial: msg.minInitial,
-            maxInitial: msg.maxInitial
+            maxInitial: msg.maxInitial,
+            ruleCount: msg.ruleCount
           });
           break;
         }

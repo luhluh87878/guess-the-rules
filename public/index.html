@@ -32,7 +32,7 @@
         <div class="card hero-card">
           <div class="hero-tag">SERVER-AUTHORITATIVE · EXACT RATIONALS</div>
           <h2>開始你的推理對局</h2>
-          <p class="muted">系統從 103 條運算規則中抽取 5 條隱藏排列。每位玩家的猜測都會參與當輪運算，改變公開結果！</p>
+          <p class="muted">系統從 103 條運算規則中抽取隱藏規則（預設 4 條，自訂／單人可選 1～5 條）。每位玩家的猜測都會參與當輪運算，改變公開結果！</p>
 
           <div class="field-row">
             <label for="input-nickname">玩家暱稱</label>
@@ -120,7 +120,15 @@
               <input id="input-min-initial" type="number" min="-10000" max="10000" value="-20" />
               <span class="muted">至</span>
               <input id="input-max-initial" type="number" min="-10000" max="10000" value="20" />
-              <button id="btn-save-range" class="btn btn-secondary btn-sm">套用範圍</button>
+              <label>隱藏規則數</label>
+              <select id="select-rule-count" aria-label="選擇隱藏規則數量">
+                <option value="1">1 條</option>
+                <option value="2">2 條</option>
+                <option value="3">3 條</option>
+                <option value="4" selected>4 條（預設）</option>
+                <option value="5">5 條</option>
+              </select>
+              <button id="btn-save-range" class="btn btn-secondary btn-sm">套用設定</button>
             </div>
             <div class="ai-add-row">
               <label>加入 AI 對手</label>
@@ -235,14 +243,14 @@
         <div class="card subpage-card">
           <div class="subpage-header">
             <button class="btn btn-ghost btn-sm btn-back-main">← 返回主畫面</button>
-            <h2>編輯 5 條完整答案</h2>
+            <h2 id="full-editor-title">編輯 4 條完整答案</h2>
             <div class="btn-group">
               <button id="btn-clear-full" class="btn btn-ghost btn-sm">全部清空</button>
               <button id="btn-submit-full" class="btn btn-accent">鎖定完整答案</button>
             </div>
           </div>
 
-          <p class="muted small">點選欄位後點擊下方規則即可填入；<strong>長按任一格並拖移至另一格可直接調換順序</strong>。未填滿五格將判錯但不扣分。</p>
+          <p class="muted small">點選欄位後點擊下方規則即可填入；<strong>長按任一格並拖移至另一格可直接調換順序</strong>。未填滿全部欄位將判錯但不扣分。</p>
 
           <div id="full-slots" class="full-slots"></div>
 
@@ -351,8 +359,8 @@
         <div class="rules-modal-body">
           <section class="rule-doc-sec">
             <h4>1. 遊戲目標</h4>
-            <p>系統從 <strong>103 條固定規則庫</strong>（加法 <code>+1～+17</code>、減法 <code>−1～−17</code>、乘法 <code>×−17～×17</code> 含 <code>×0</code>、除法 <code>÷−17～÷−1, ÷1～÷17</code>）中抽取 <strong>5 條不重複規則</strong>並隨機排列順序（同類型最多 2 條），再產生一個<strong>非零整數</strong>作為初始數值。</p>
-            <p>開局第 1 輪即會公開「初始數值」與「5 條隱藏規則依序運算的基礎結果」。玩家需透過每輪觀察運算結果變化，推理出<strong>完整的 5 條隱藏規則與正確排列順序</strong>。</p>
+            <p>系統從 <strong>103 條固定規則庫</strong>（加法 <code>+1～+17</code>、減法 <code>−1～−17</code>、乘法 <code>×−17～×17</code> 含 <code>×0</code>、除法 <code>÷−17～÷−1, ÷1～÷17</code>）中抽取隱藏規則（<strong>預設 4 條</strong>，私人房／單人模式可選 <strong>1～5 條</strong>；同類型最多 2 條）並隨機排列順序，再產生一個<strong>非零整數</strong>作為初始數值。</p>
+            <p>開局第 1 輪即會公開「初始數值」與「隱藏規則依序運算的基礎結果」。玩家需透過每輪觀察運算結果變化，推理出<strong>完整的隱藏規則與正確排列順序</strong>。</p>
           </section>
           <section class="rule-doc-sec">
             <h4>2. 單一規則猜測如何影響當輪運算</h4>

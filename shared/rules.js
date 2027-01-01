@@ -83,12 +83,13 @@ export function applyRuleSequence(initialRational, ruleIds) {
 }
 
 /**
- * Draw 5 distinct rules for a game:
+ * Draw N distinct rules (1..5, default 4) for a game:
  * - No duplicate rule ID
  * - At most 2 rules of the same op type (add, sub, mul, div)
  * - Randomize final hidden order
  */
-export function drawHiddenRules(rng = Math.random) {
+export function drawHiddenRules(ruleCount = 4, rng = Math.random) {
+  const count = Math.max(1, Math.min(5, Math.trunc(Number(ruleCount) || 4)));
   const pool = [...RULES];
   // Fisher-Yates shuffle
   for (let i = pool.length - 1; i > 0; i--) {
@@ -103,11 +104,11 @@ export function drawHiddenRules(rng = Math.random) {
     if (opCounts[rule.op] < 2) {
       chosen.push(rule);
       opCounts[rule.op]++;
-      if (chosen.length === 5) break;
+      if (chosen.length === count) break;
     }
   }
 
-  // Shuffle chosen 5 rules to guarantee random hidden order
+  // Shuffle chosen rules to guarantee random hidden order
   for (let i = chosen.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [chosen[i], chosen[j]] = [chosen[j], chosen[i]];

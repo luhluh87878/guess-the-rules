@@ -16,7 +16,7 @@ const state = {
   fullOpTab: 'add',
   fullSearch: '',
   activeSlotIdx: 0,
-  fullDraftLocal: [null, null, null, null, null],
+  fullDraftLocal: [null, null, null, null],
   histRoundA: 1,
   histRoundB: 1,
   firebaseAuth: null
@@ -263,7 +263,8 @@ function renderRoom() {
 
 function renderWaitingRoom(room) {
   const modeNames = { public: '公開配對', private: '私人房間', solo: '單人測試模式' };
-  $('waiting-mode-label').textContent = `模式：${modeNames[room.mode] || room.mode} · 初始數值範圍：${room.minInitial} 至 ${room.maxInitial}`;
+  const rc = room.ruleCount || 4;
+  $('waiting-mode-label').textContent = `模式：${modeNames[room.mode] || room.mode} · 初始數值：${room.minInitial} 至 ${room.maxInitial} · 規則數：${rc} 條`;
 
   if (room.code) {
     $('waiting-code-pill').classList.remove('hidden');
@@ -280,6 +281,7 @@ function renderWaitingRoom(room) {
   if (isHost) {
     $('input-min-initial').value = room.minInitial;
     $('input-max-initial').value = room.maxInitial;
+    $('select-rule-count').value = String(rc);
   }
 
   const me = room.players.find(p => p.id === state.clientId);
@@ -378,8 +380,9 @@ function renderGameView(room) {
   if (!isSpectator && room.me) {
     const sg = room.me.singleGuess ? getRuleById(room.me.singleGuess)?.label : '不猜測';
     $('nav-single-status').textContent = `本輪：${sg}`;
+    const rc = room.ruleCount || 4;
     const filledCount = state.fullDraftLocal.filter(Boolean).length;
-    $('nav-full-status').textContent = `草稿：${filledCount} / 5 格 · ${room.me.fullSubmittedThisRound ? '本輪已鎖定' : '未鎖定'}`;
+    $('nav-full-status').textContent = `草稿：${filledCount} / ${rc} 格 · ${room.me.fullSubmittedThisRound ? '本輪已鎖定' : '未鎖定'}`;
   }
   $('nav-hista-status').textContent = `共 ${1 + room.rounds.length} 筆紀錄（含初始基準）`;
   if (!isSpectator && room.me) {
@@ -414,10 +417,18 @@ function renderSinglePicker() {
 }
 
 function renderFullEditor() {
+  const ruleCount = state.room?.ruleCount || 4;
+  if (state.fullDraftLocal.length !== ruleCount) {
+    state.fullDraftLocal = new Array(ruleCount).fill(null);
+  }
+  if (state.activeSlotIdx >= ruleCount) state.activeSlotIdx = ruleCount - 1;
+
+  $('full-editor-title').textContent = `編輯 ${ruleCount} 條完整答案`;
   const isLocked = Boolean(state.room?.me?.fullSubmittedThisRound);
   $('full-round-badge').textContent = isLocked ? '本輪已鎖定（可修改重送）' : '本輪未鎖定';
 
   const container = $('full-slots');
+  container.style.setProperty('--slot-count', String(ruleCount));
   container.innerHTML = '';
 
   state.fullDraftLocal.forEach((ruleId, idx) => {
@@ -530,7 +541,7 @@ function renderFullEditor() {
     };
     actions.appendChild(clr);
 
-    if (idx < 4) {
+    if (idx < ruleCount - 1) {
       const dn = document.createElement('button');
       dn.className = 'slot-mini-btn';
       dn.textContent = '▶';
@@ -560,7 +571,7 @@ function renderFullEditor() {
       state.fullDraftLocal[state.activeSlotIdx] = r.id;
       const nextEmpty = state.fullDraftLocal.findIndex((v, i) => i > state.activeSlotIdx && !v);
       if (nextEmpty !== -1) state.activeSlotIdx = nextEmpty;
-      else if (state.activeSlotIdx < 4) state.activeSlotIdx++;
+      else if (state.activeSlotIdx < ruleCount - 1) state.activeSlotIdx++;
       renderFullEditor();
     };
     grid.appendChild(btn);
@@ -751,9 +762,10 @@ $('btn-save-range').onclick = () => {
   send({
     type: 'update_settings',
     minInitial: Number($('input-min-initial').value),
-    maxInitial: Number($('input-max-initial').value)
+    maxInitial: Number($('input-max-initial').value),
+    ruleCount: Number($('select-rule-count').value)
   });
-  showToast('已更新初始數值範圍');
+  showToast('已更新房間設定');
 };
 
 $('btn-add-ai').onclick = () => send({ type: 'add_ai', difficulty: $('select-ai-diff').value });
@@ -822,7 +834,8 @@ $('full-search').addEventListener('input', e => {
 });
 
 $('btn-clear-full').onclick = () => {
-  state.fullDraftLocal = [null, null, null, null, null];
+  const ruleCount = state.room?.ruleCount || 4;
+  state.fullDraftLocal = new Array(ruleCount).fill(null);
   state.activeSlotIdx = 0;
   renderFullEditor();
 };

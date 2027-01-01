@@ -190,6 +190,7 @@ function pickWeightedTopK(scored, k, temperature = 1.0) {
 }
 
 export function decideAiMove(difficulty, aiView) {
+  const ruleCount = Math.max(1, Math.min(5, aiView.ruleCount || 4));
   const knowledge = analyzePublicKnowledge(aiView);
   const hitsArr = Array.from(knowledge.confirmedHits);
 
@@ -199,7 +200,7 @@ export function decideAiMove(difficulty, aiView) {
   let candidates = getCandidateRules(knowledge, respectOpLimit);
 
   if (candidates.length === 0) {
-    // All 5 rules are known or all others eliminated; pick a confirmed hit to pause it or any rule
+    // All rules are known or all others eliminated; pick a confirmed hit to pause it or any rule
     candidates = hitsArr.length > 0 ? hitsArr.map(id => RULE_MAP.get(id)) : RULES;
   }
 
@@ -239,7 +240,7 @@ export function decideAiMove(difficulty, aiView) {
   // 2. Full-answer deduction
   let fullAnswer = null;
 
-  if (hitsArr.length === 5) {
+  if (hitsArr.length === ruleCount) {
     const allPerms = permutations(hitsArr);
     if (difficulty === 'easy') {
       const valid = allPerms.filter(p => !knowledge.failedFullAnswers.has(p.join(',')));
@@ -268,14 +269,14 @@ export function decideAiMove(difficulty, aiView) {
         fullAnswer = pickRandom(consistent);
       }
     }
-  } else if (hitsArr.length === 4 && (difficulty === 'hard' || difficulty === 'expert')) {
-    // Deduce the 5th rule by testing candidate rules against all round constraints
+  } else if (hitsArr.length === ruleCount - 1 && (difficulty === 'hard' || difficulty === 'expert')) {
+    // Deduce the last remaining rule by testing candidate rules against all round constraints
     const validCandidates = getCandidateRules(knowledge, true);
     const matchingSequences = [];
 
     for (const cand of validCandidates) {
-      const five = [...hitsArr, cand.id];
-      const perms = permutations(five);
+      const fullSet = [...hitsArr, cand.id];
+      const perms = permutations(fullSet);
       for (const p of perms) {
         if (knowledge.failedFullAnswers.has(p.join(','))) continue;
         if (checkSequenceAgainstConstraints(p, knowledge)) {

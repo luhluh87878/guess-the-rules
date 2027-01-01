@@ -7,6 +7,7 @@ import { recordPlayerGameStats } from './firebase.js';
 
 export const DEFAULT_ROUND_MS = 120_000;
 export const NO_HUMAN_VANISH_MS = 5 * 60_000;
+export const DEFAULT_RULE_COUNT = 4;
 
 function randomNonZeroIntInclusive(min, max) {
   if (min === 0 && max === 0) {
@@ -48,7 +49,7 @@ export class RoomManager {
     this.onBroadcast = onBroadcast || (() => {});
   }
 
-  createRoom({ mode = 'private', hostPlayer, minInitial = -20, maxInitial = 20 }) {
+  createRoom({ mode = 'private', hostPlayer, minInitial = -20, maxInitial = 20, ruleCount = DEFAULT_RULE_COUNT }) {
     const roomId = crypto.randomUUID();
     const code = mode === 'solo' ? null : this._uniqueRoomCode();
 
@@ -56,6 +57,9 @@ export class RoomManager {
     const rawMax = maxInitial ?? 20;
     const clampedMin = mode === 'public' ? -20 : Math.max(-10000, Math.min(10000, Math.trunc(Number(rawMin))));
     const clampedMax = mode === 'public' ? 20 : Math.max(clampedMin, Math.min(10000, Math.trunc(Number(rawMax))));
+    const clampedRuleCount = mode === 'public'
+      ? DEFAULT_RULE_COUNT
+      : Math.max(1, Math.min(5, Math.trunc(Number(ruleCount ?? DEFAULT_RULE_COUNT) || DEFAULT_RULE_COUNT)));
 
     const room = {
       id: roomId,
@@ -65,6 +69,7 @@ export class RoomManager {
       hostId: hostPlayer.id,
       minInitial: clampedMin,
       maxInitial: clampedMax,
+      ruleCount: clampedRuleCount,
       initialValue: null,
       hiddenRules: null,
       players: new Map(), // playerId -> playerObj
@@ -109,7 +114,7 @@ export class RoomManager {
       hitCount: 0,
       fullSubmitCount: 0,
       crackedRound: null,
-      fullDraft: [null, null, null, null, null],
+      fullDraft: new Array(room.ruleCount).fill(null),
       myFullHistory: [], // { roundNumber, fullAnswer, fullCorrect }
       mySingleHistory: [], // { roundNumber, singleGuess, singleStatus }
       activeRoundsGuesses: 0,
@@ -208,12 +213,12 @@ export class RoomManager {
     this.onBroadcast(room);
   }
 
-  updateSettings(roomId, hostId, { minInitial, maxInitial }) {
+  updateSettings(roomId, hostId, { minInitial, maxInitial, ruleCount }) {
     const room = this.rooms.get(roomId);
     if (!room) throw new Error('找不到房間');
     if (room.hostId !== hostId) throw new Error('只有房主可以調整設定');
     if (room.status !== 'waiting') throw new Error('遊戲開始後無法調整設定');
-    if (room.mode === 'public') throw new Error('公開配對無法修改初始數值範圍');
+    if (room.mode === 'public') throw new Error('公開配對無法修改設定');
 
     const minV = Math.max(-10000, Math.min(10000, Math.trunc(Number(minInitial))));
     const maxV = Math.max(-10000, Math.min(10000, Math.trunc(Number(maxInitial))));
@@ -222,6 +227,16 @@ export class RoomManager {
     }
     if (minV === 0 && maxV === 0) {
       throw new Error('初始數值不可為 0，請調整範圍');
+    }
+    if (ruleCount !== undefined) {
+      const rc = Math.trunc(Number(ruleCount));
+      if (Number.isNaN(rc) || rc < 1 || rc > 5) {
+        throw new Error('規則數量必須介於 1 至 5 條');
+      }
+      room.ruleCount = rc;
+      for (const p of room.players.values()) {
+        p.fullDraft = new Array(rc).fill(null);
+      }
     }
     room.minInitial = minV;
     room.maxInitial = maxV;
@@ -278,7 +293,7 @@ export class RoomManager {
 
     room.status = 'playing';
     room.initialValue = randomNonZeroIntInclusive(room.minInitial, room.maxInitial);
-    room.hiddenRules = drawHiddenRules();
+    room.hiddenRules = drawHiddenRules(room.ruleCount);
     room.baselineResult = serializeRational(
       applyRuleSequence(
         makeRational(BigInt(room.initialValue), 1n),
@@ -314,7 +329,7 @@ export class RoomManager {
         const sub = room.currentSubmissions.get(pid);
         if (sub) {
           sub.singleGuess = move.singleGuess;
-          if (Array.isArray(move.fullAnswer) && move.fullAnswer.length === 5) {
+          if (Array.isArray(move.fullAnswer) && move.fullAnswer.length === room.ruleCount) {
             sub.fullAnswer = move.fullAnswer;
             sub.fullSubmittedThisRound = true;
             p.fullDraft = [...move.fullAnswer];
@@ -354,8 +369,8 @@ export class RoomManager {
     const p = room.players.get(playerId);
     if (!p || p.forfeited || p.isAi) throw new Error('無權限提交');
 
-    if (!Array.isArray(slots) || slots.length !== 5) {
-      throw new Error('完整答案必須為 5 個欄位');
+    if (!Array.isArray(slots) || slots.length !== room.ruleCount) {
+      throw new Error(`完整答案必須為 ${room.ruleCount} 個欄位`);
     }
     const normalized = slots.map(id => (id && RULE_MAP.has(id) ? id : null));
     p.fullDraft = [...normalized];
@@ -597,6 +612,7 @@ export class RoomManager {
    */
   _buildAiView(room, aiPlayer) {
     return {
+      ruleCount: room.ruleCount,
       initialValue: room.initialValue,
       baselineResult: room.baselineResult,
       rounds: room.rounds.map(r => ({
@@ -667,6 +683,7 @@ export class RoomManager {
       hostId: room.hostId,
       minInitial: room.minInitial,
       maxInitial: room.maxInitial,
+      ruleCount: room.ruleCount,
       initialValue: room.status === 'waiting' ? null : room.initialValue,
       baselineResult: room.status === 'waiting' ? null : room.baselineResult,
       players: playersList,

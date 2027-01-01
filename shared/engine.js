@@ -47,11 +47,12 @@ export function evaluateRound(initialInt, hiddenRules, playerOrder, submissions)
       }
     }
 
-    // Evaluate full answer: must be 5 non-null rules matching hiddenIds in exact order
+    // Evaluate full answer: must have all ruleCount non-null rules matching hiddenIds in exact order
+    const ruleCount = hiddenIds.length;
     const fullAnswer = Array.isArray(sub.fullAnswer) ? sub.fullAnswer : null;
     const isComplete =
       fullAnswer !== null &&
-      fullAnswer.length === 5 &&
+      fullAnswer.length === ruleCount &&
       fullAnswer.every(id => typeof id === 'string' && getRuleById(id) !== null);
 
     let fullCorrect = false;
@@ -68,7 +69,7 @@ export function evaluateRound(initialInt, hiddenRules, playerOrder, submissions)
       singleGuess,
       singleStatus,
       singlePoints,
-      fullAnswer: fullAnswer ? [...fullAnswer] : [null, null, null, null, null],
+      fullAnswer: fullAnswer ? [...fullAnswer] : new Array(ruleCount).fill(null),
       fullSubmittedThisRound: Boolean(sub.fullSubmittedThisRound),
       fullCorrect,
       fullPoints,

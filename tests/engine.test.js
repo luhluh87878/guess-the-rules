@@ -19,16 +19,19 @@ test('103-rule library has exact counts and constraints', () => {
   assert.ok(!RULES.some(r => r.id === 'sub_0'));
 });
 
-test('drawHiddenRules draws 5 distinct rules with max 2 per op type', () => {
-  for (let i = 0; i < 50; i++) {
-    const drawn = drawHiddenRules();
-    assert.equal(drawn.length, 5);
-    const ids = new Set(drawn.map(r => r.id));
-    assert.equal(ids.size, 5);
-    const counts = { add: 0, sub: 0, mul: 0, div: 0 };
-    for (const r of drawn) counts[r.op]++;
-    for (const c of Object.values(counts)) {
-      assert.ok(c <= 2, `Op count exceeded 2: ${c}`);
+test('drawHiddenRules defaults to 4 rules and supports 1..5 distinct rules with max 2 per op type', () => {
+  assert.equal(drawHiddenRules().length, 4);
+  for (let count = 1; count <= 5; count++) {
+    for (let i = 0; i < 20; i++) {
+      const drawn = drawHiddenRules(count);
+      assert.equal(drawn.length, count);
+      const ids = new Set(drawn.map(r => r.id));
+      assert.equal(ids.size, count);
+      const counts = { add: 0, sub: 0, mul: 0, div: 0 };
+      for (const r of drawn) counts[r.op]++;
+      for (const c of Object.values(counts)) {
+        assert.ok(c <= 2, `Op count exceeded 2: ${c}`);
+      }
     }
   }
 });
@@ -188,4 +191,17 @@ test('Multiple AIs of the same difficulty exhibit stochastic diversity', () => {
     }
     assert.ok(guesses.size >= 2, `Expected stochastic diversity for ${diff}, got ${guesses.size}`);
   }
+});
+
+test('RoomManager defaults to 4 rules and supports 1..5 rules in private/solo rooms', () => {
+  const rm = new RoomManager();
+  const r = rm.createRoom({ mode: 'solo', hostPlayer: { id: 'h1', name: 'Host' } });
+  assert.equal(r.ruleCount, 4);
+  rm.updateSettings(r.id, 'h1', { minInitial: -10, maxInitial: 10, ruleCount: 2 });
+  assert.equal(r.ruleCount, 2);
+  rm.startGame(r.id, 'h1');
+  assert.equal(r.hiddenRules.length, 2);
+  assert.throws(() => rm.submitFullAnswer(r.id, 'h1', ['add_1', 'add_2', 'add_3']));
+  rm.submitFullAnswer(r.id, 'h1', ['add_1', 'add_2']);
+  rm._destroyRoom(r.id);
 });
