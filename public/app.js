@@ -10,11 +10,13 @@ const state = {
   user: null,
   room: null,
   serverOffsetMs: 0,
-  activeOpTab: 'add',
+  subview: 'main', // 'main' | 'single' | 'full' | 'hist-a' | 'hist-b'
+  singleOpTab: 'add',
   singleSearch: '',
+  fullOpTab: 'add',
+  fullSearch: '',
   activeSlotIdx: 0,
   fullDraftLocal: [null, null, null, null, null],
-  histPage: 'A',
   histRoundA: 1,
   histRoundB: 1,
   firebaseAuth: null
@@ -25,12 +27,25 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.remove('hidden');
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.add('hidden'), 3500);
+  showToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
 }
 
 function showView(name) {
   for (const v of ['lobby', 'waiting', 'game', 'ended']) {
     $(`view-${v}`).classList.toggle('hidden', v !== name);
+  }
+}
+
+function showSubview(name) {
+  state.subview = name;
+  for (const sv of ['main', 'single', 'full', 'hist-a', 'hist-b']) {
+    $(`subview-${sv}`).classList.toggle('hidden', sv !== name);
+  }
+  if (state.room?.status === 'playing') {
+    if (name === 'single') renderSinglePicker();
+    if (name === 'full') renderFullEditor();
+    if (name === 'hist-a') renderHistoryA();
+    if (name === 'hist-b') renderHistoryB();
   }
 }
 
@@ -72,24 +87,35 @@ function connectWs() {
         sessionStorage.setItem('gtr_clientId', msg.clientId);
         break;
 
-      case 'room_state':
+      case 'room_state': {
+        const isNewRoom = !state.room || state.room.id !== msg.room.id;
         state.room = msg.room;
         state.roomId = msg.room.id;
         sessionStorage.setItem('gtr_roomId', msg.room.id);
+
+        if (isNewRoom) {
+          state.histRoundA = 1;
+          state.histRoundB = 1;
+          state.subview = 'main';
+        }
         if (msg.room.me?.fullDraft) {
           state.fullDraftLocal = [...msg.room.me.fullDraft];
         }
         if (msg.room.rounds.length > 0) {
           const latest = msg.room.rounds[msg.room.rounds.length - 1].roundNumber;
           if (state.histRoundA < latest) state.histRoundA = latest;
-          if (state.histRoundB < latest) state.histRoundB = latest;
+        }
+        if (msg.room.me?.myFullHistory?.length > 0) {
+          state.histRoundB = msg.room.me.myFullHistory.length;
         }
         renderRoom();
         break;
+      }
 
       case 'left_room':
         state.room = null;
         state.roomId = null;
+        state.subview = 'main';
         sessionStorage.removeItem('gtr_roomId');
         showView('lobby');
         refreshRooms();
@@ -101,9 +127,7 @@ function connectWs() {
     }
   };
 
-  ws.onclose = () => {
-    setTimeout(connectWs, 1500);
-  };
+  ws.onclose = () => setTimeout(connectWs, 1500);
 }
 
 async function initFirebaseClient() {
@@ -207,11 +231,8 @@ async function refreshRooms() {
       btn.className = 'btn btn-secondary btn-sm';
       btn.textContent = r.status === 'waiting' ? '加入' : '觀戰';
       btn.onclick = () => {
-        if (r.status === 'waiting') {
-          send({ type: 'join_public' });
-        } else {
-          send({ type: 'join_spectator', roomId: r.id });
-        }
+        if (r.status === 'waiting') send({ type: 'join_public' });
+        else send({ type: 'join_spectator', roomId: r.id });
       };
       row.appendChild(btn);
       listEl.appendChild(row);
@@ -292,63 +313,112 @@ function renderWaitingRoom(room) {
 
 function renderGameView(room) {
   const isSpectator = room.role === 'spectator';
-  $('player-controls-col').classList.toggle('hidden', isSpectator);
-  $('tab-hist-b').classList.toggle('hidden', isSpectator);
-  $('btn-forfeit').classList.toggle('hidden', isSpectator);
-  $('role-badge').textContent = isSpectator ? '觀戰中' : '參賽中';
 
+  // HUD (Initial Value, Latest Round Result, Countdown)
   $('hud-initial').textContent = room.initialValue;
-  $('hud-round').textContent = `第 ${room.roundNumber} 輪`;
+  $('hud-round-label').textContent = `第 ${room.roundNumber} 輪倒數`;
   const latestRound = room.rounds[room.rounds.length - 1];
+  $('hud-result-label').textContent = latestRound ? `第 ${latestRound.roundNumber} 輪運算結果` : '最新運算結果';
   $('hud-latest-result').textContent = latestRound ? latestRound.result.display : '尚未結算';
-  $('spectator-count-label').textContent = `觀戰者：${room.spectatorCount}`;
 
-  // Player order strip
-  const orderEl = $('player-order-strip');
-  orderEl.innerHTML = '';
+  $('role-badge').textContent = isSpectator ? '觀戰中' : '參賽中';
+  $('spectator-count-label').textContent = `觀戰者 ${room.spectatorCount}`;
+
+  // Hide player-only nav buttons for spectators
+  $('btn-nav-single').classList.toggle('hidden', isSpectator);
+  $('btn-nav-full').classList.toggle('hidden', isSpectator);
+  $('btn-nav-hist-b').classList.toggle('hidden', isSpectator);
+  $('btn-forfeit').classList.toggle('hidden', isSpectator);
+
+  // Main Screen: Player Order + Each Player's Choice (NO hit/miss verdict!)
+  const listEl = $('main-player-list');
+  listEl.innerHTML = '';
+
+  if (latestRound) {
+    $('main-order-sub').textContent = `第 ${latestRound.roundNumber} 輪已結算（下列為各玩家上輪選擇；第 ${room.roundNumber} 輪進行中）`;
+  } else {
+    $('main-order-sub').textContent = `第 ${room.roundNumber} 輪進行中（結算前僅顯示你自己的選擇）`;
+  }
+
   room.playerOrder.forEach((pid, idx) => {
     const p = room.players.find(x => x.id === pid);
     if (!p) return;
-    const chip = document.createElement('span');
-    chip.className = `order-chip ${!p.online && !p.isAi ? 'offline' : ''}`;
-    chip.textContent = `${idx + 1}. ${p.name}${p.forfeited ? ' (已退出)' : !p.online && !p.isAi ? ' (離線)' : ''}`;
-    orderEl.appendChild(chip);
+    const isMe = pid === state.clientId;
+    const row = document.createElement('div');
+    row.className = `player-choice-row ${isMe ? 'is-me' : ''} ${!p.online && !p.isAi ? 'offline' : ''}`;
+
+    let choiceText = '等待結算';
+    let hasChoiceStyle = false;
+
+    if (isMe && room.me) {
+      const myCurr = room.me.singleGuess ? getRuleById(room.me.singleGuess)?.label : '不猜測';
+      choiceText = `本輪：${myCurr}`;
+      hasChoiceStyle = Boolean(room.me.singleGuess);
+    } else if (latestRound) {
+      const prevSub = latestRound.submissions.find(s => s.playerId === pid);
+      if (isSpectator) {
+        choiceText = prevSub?.singleStatus === 'none' ? '上輪：未猜測' : '上輪：已提交（保密）';
+      } else {
+        const prevRule = prevSub?.singleGuess ? getRuleById(prevSub.singleGuess)?.label : '不猜測';
+        choiceText = `上輪：${prevRule}`;
+        hasChoiceStyle = Boolean(prevSub?.singleGuess);
+      }
+    }
+
+    const statusSuffix = p.forfeited ? ' (已退出)' : !p.online && !p.isAi ? ' (離線)' : '';
+    row.innerHTML = `
+      <div>
+        <span class="order-num">${idx + 1}</span>
+        <strong>${escapeHtml(p.name)}</strong><span class="muted small">${statusSuffix}</span>
+      </div>
+      <span class="choice-pill ${hasChoiceStyle ? 'chosen' : ''}">${choiceText}</span>
+    `;
+    listEl.appendChild(row);
   });
 
+  // Update Nav Tile Status Subtitles
   if (!isSpectator && room.me) {
-    const sg = room.me.singleGuess ? getRuleById(room.me.singleGuess)?.label : null;
-    $('my-single-badge').textContent = sg ? `已選擇：${sg}` : '尚未選擇（視為不猜）';
-    $('full-round-status').textContent = room.me.fullSubmittedThisRound ? '本輪已提交（可隨時修改）' : '尚未提交';
-    renderSingleRuleGrid();
-    renderFullSlots();
+    const sg = room.me.singleGuess ? getRuleById(room.me.singleGuess)?.label : '不猜測';
+    $('nav-single-status').textContent = `目前選擇：${sg}`;
+    const filledCount = state.fullDraftLocal.filter(Boolean).length;
+    $('nav-full-status').textContent = `草稿：${filledCount} / 5 格 · ${room.me.fullSubmittedThisRound ? '本輪已鎖定' : '未鎖定'}`;
+  }
+  $('nav-hista-status').textContent = room.rounds.length > 0 ? `已結算 ${room.rounds.length} 輪` : '尚無已結算輪次';
+  if (!isSpectator && room.me) {
+    $('nav-histb-status').textContent = `已提交 ${room.me.myFullHistory.length} 筆`;
   }
 
-  renderHistoryA();
-  if (!isSpectator) {
-    renderHistoryB();
-  }
+  // Re-render currently open subview
+  showSubview(state.subview);
 }
 
-function renderSingleRuleGrid() {
-  const grid = $('single-rule-grid');
-  const q = state.singleSearch.trim().toLowerCase();
-  const filtered = RULES.filter(r => {
-    if (q) return r.searchTokens.includes(q);
-    return r.op === state.activeOpTab;
-  });
-
+function renderSinglePicker() {
   const currentGuess = state.room?.me?.singleGuess || null;
+  const currentLabel = currentGuess ? getRuleById(currentGuess)?.label : '不猜測';
+  $('single-current-pill').textContent = `目前：${currentLabel}`;
+
+  const q = state.singleSearch.trim().toLowerCase();
+  const filtered = RULES.filter(r => (q ? r.searchTokens.includes(q) : r.op === state.singleOpTab));
+
+  const grid = $('single-rule-grid');
   grid.innerHTML = '';
   for (const r of filtered) {
     const btn = document.createElement('button');
     btn.className = `rule-btn ${currentGuess === r.id ? 'selected' : ''}`;
     btn.textContent = r.label;
-    btn.onclick = () => send({ type: 'submit_single', ruleId: r.id });
+    btn.onclick = () => {
+      send({ type: 'submit_single', ruleId: r.id });
+      showToast(`已選擇本輪規則：${r.label}`);
+      showSubview('main');
+    };
     grid.appendChild(btn);
   }
 }
 
-function renderFullSlots() {
+function renderFullEditor() {
+  const isLocked = Boolean(state.room?.me?.fullSubmittedThisRound);
+  $('full-round-badge').textContent = isLocked ? '本輪已鎖定（可修改重送）' : '本輪未鎖定';
+
   const container = $('full-slots');
   container.innerHTML = '';
 
@@ -356,34 +426,18 @@ function renderFullSlots() {
     const rule = ruleId ? getRuleById(ruleId) : null;
     const box = document.createElement('div');
     box.className = `slot-box ${state.activeSlotIdx === idx ? 'active' : ''} ${rule ? 'filled' : ''}`;
-    box.draggable = true;
     box.onclick = () => {
       state.activeSlotIdx = idx;
-      renderFullSlots();
-    };
-
-    box.ondragstart = e => {
-      e.dataTransfer.setData('text/plain', String(idx));
-    };
-    box.ondragover = e => e.preventDefault();
-    box.ondrop = e => {
-      e.preventDefault();
-      const fromIdx = Number(e.dataTransfer.getData('text/plain'));
-      if (!Number.isNaN(fromIdx) && fromIdx !== idx) {
-        const copy = [...state.fullDraftLocal];
-        [copy[fromIdx], copy[idx]] = [copy[idx], copy[fromIdx]];
-        state.fullDraftLocal = copy;
-        renderFullSlots();
-      }
+      renderFullEditor();
     };
 
     const idxEl = document.createElement('span');
     idxEl.className = 'slot-index';
-    idxEl.textContent = `順序 ${idx + 1}`;
+    idxEl.textContent = `第 ${idx + 1} 步`;
 
     const valEl = document.createElement('span');
     valEl.className = 'slot-val';
-    valEl.textContent = rule ? rule.label : '空';
+    valEl.textContent = rule ? rule.label : '點選填入';
 
     const actions = document.createElement('div');
     actions.className = 'slot-actions';
@@ -392,11 +446,11 @@ function renderFullSlots() {
       const up = document.createElement('button');
       up.className = 'slot-mini-btn';
       up.textContent = '◀';
-      up.title = '往前移';
       up.onclick = e => {
         e.stopPropagation();
         [state.fullDraftLocal[idx - 1], state.fullDraftLocal[idx]] = [state.fullDraftLocal[idx], state.fullDraftLocal[idx - 1]];
-        renderFullSlots();
+        state.activeSlotIdx = idx - 1;
+        renderFullEditor();
       };
       actions.appendChild(up);
     }
@@ -404,11 +458,11 @@ function renderFullSlots() {
     const clr = document.createElement('button');
     clr.className = 'slot-mini-btn';
     clr.textContent = '×';
-    clr.title = '清空此格';
     clr.onclick = e => {
       e.stopPropagation();
       state.fullDraftLocal[idx] = null;
-      renderFullSlots();
+      state.activeSlotIdx = idx;
+      renderFullEditor();
     };
     actions.appendChild(clr);
 
@@ -416,11 +470,11 @@ function renderFullSlots() {
       const dn = document.createElement('button');
       dn.className = 'slot-mini-btn';
       dn.textContent = '▶';
-      dn.title = '往後移';
       dn.onclick = e => {
         e.stopPropagation();
         [state.fullDraftLocal[idx + 1], state.fullDraftLocal[idx]] = [state.fullDraftLocal[idx], state.fullDraftLocal[idx + 1]];
-        renderFullSlots();
+        state.activeSlotIdx = idx + 1;
+        renderFullEditor();
       };
       actions.appendChild(dn);
     }
@@ -429,19 +483,23 @@ function renderFullSlots() {
     container.appendChild(box);
   });
 
-  populateFullSelect();
-}
-
-function populateFullSelect() {
-  const sel = $('full-select');
-  const q = $('full-search').value.trim().toLowerCase();
-  const filtered = q ? RULES.filter(r => r.searchTokens.includes(q)) : RULES;
-  sel.innerHTML = '<option value="">-- 選擇規則填入目前欄位 --</option>';
+  // Interactive rule grid for full answer (no <select> dropdown!)
+  const q = state.fullSearch.trim().toLowerCase();
+  const filtered = RULES.filter(r => (q ? r.searchTokens.includes(q) : r.op === state.fullOpTab));
+  const grid = $('full-rule-grid');
+  grid.innerHTML = '';
   for (const r of filtered) {
-    const opt = document.createElement('option');
-    opt.value = r.id;
-    opt.textContent = r.label;
-    sel.appendChild(opt);
+    const btn = document.createElement('button');
+    btn.className = `rule-btn ${state.fullDraftLocal[state.activeSlotIdx] === r.id ? 'selected' : ''}`;
+    btn.textContent = r.label;
+    btn.onclick = () => {
+      state.fullDraftLocal[state.activeSlotIdx] = r.id;
+      const nextEmpty = state.fullDraftLocal.findIndex((v, i) => i > state.activeSlotIdx && !v);
+      if (nextEmpty !== -1) state.activeSlotIdx = nextEmpty;
+      else if (state.activeSlotIdx < 4) state.activeSlotIdx++;
+      renderFullEditor();
+    };
+    grid.appendChild(btn);
   }
 }
 
@@ -452,14 +510,14 @@ function renderHistoryA() {
 
   if (rounds.length === 0) {
     sel.innerHTML = '<option>尚無已結算輪次</option>';
-    $('hist-a-body').innerHTML = '<p class="muted">第 1 輪進行中，時間結束後將統一判定並公開結果。</p>';
+    $('hist-a-body').innerHTML = '<p class="muted">第 1 輪進行中，時間結束後將統一結算並公開運算結果。</p>';
     return;
   }
 
   for (const r of rounds) {
     const opt = document.createElement('option');
     opt.value = r.roundNumber;
-    opt.textContent = `第 ${r.roundNumber} 輪 (結果: ${r.result.display})`;
+    opt.textContent = `第 ${r.roundNumber} 輪（結果：${r.result.display}）`;
     sel.appendChild(opt);
   }
 
@@ -470,19 +528,16 @@ function renderHistoryA() {
   const round = rounds.find(r => r.roundNumber === state.histRoundA) || rounds[rounds.length - 1];
   const isSpectator = state.room.role === 'spectator';
 
-  const statusText = { hit: '猜中 (+1)', miss: '猜錯 (加入運算)', none: '未猜測' };
+  // NO hit/miss verdict displayed! Only player order & chosen rule
   const rowsHtml = round.submissions
     .map((s, idx) => {
-      const ruleLabel = !isSpectator && s.singleGuess ? getRuleById(s.singleGuess)?.label : isSpectator ? '（觀戰保密）' : '—';
-      const statusCls = `status-${s.singleStatus}`;
-      const fullBadge = !isSpectator && s.fullCorrect !== undefined
-        ? (s.fullCorrect ? '<span class="badge badge-accent">完整答案正確</span>' : '')
-        : '';
+      const ruleLabel = isSpectator
+        ? (s.singleStatus === 'none' ? '未猜測' : '已提交（觀戰保密）')
+        : (s.singleGuess ? getRuleById(s.singleGuess)?.label : '不猜測');
       return `
         <div class="hist-sub-row">
-          <span>${idx + 1}. <strong>${escapeHtml(s.playerName)}</strong></span>
-          <span>${ruleLabel}</span>
-          <span class="${statusCls}">${statusText[s.singleStatus]} ${fullBadge}</span>
+          <span><span class="order-num">${idx + 1}</span><strong>${escapeHtml(s.playerName)}</strong></span>
+          <span class="choice-pill ${!isSpectator && s.singleGuess ? 'chosen' : ''}">${ruleLabel}</span>
         </div>
       `;
     })
@@ -491,7 +546,7 @@ function renderHistoryA() {
   $('hist-a-body').innerHTML = `
     <div class="hist-result-banner">
       <span>第 ${round.roundNumber} 輪公開運算結果</span>
-      <strong style="font-size:1.3rem; color:#6ee7b7">${round.result.display}</strong>
+      <strong style="font-size:1.5rem; color:#34d399">${round.result.display}</strong>
     </div>
     ${rowsHtml}
   `;
@@ -521,7 +576,7 @@ function renderHistoryB() {
 
   const entry = hist[state.histRoundB - 1];
   const slotsHtml = entry.fullAnswer
-    .map((id, idx) => `<span class="badge">${idx + 1}: ${id ? getRuleById(id)?.label : '空'}</span>`)
+    .map((id, idx) => `<span class="choice-pill ${id ? 'chosen' : ''}">${idx + 1}. ${id ? getRuleById(id)?.label : '空'}</span>`)
     .join(' ');
 
   $('hist-b-body').innerHTML = `
@@ -627,15 +682,11 @@ $('btn-save-range').onclick = () => {
   showToast('已更新初始數值範圍');
 };
 
-$('btn-add-ai').onclick = () => {
-  send({ type: 'add_ai', difficulty: $('select-ai-diff').value });
-};
-
+$('btn-add-ai').onclick = () => send({ type: 'add_ai', difficulty: $('select-ai-diff').value });
 $('btn-toggle-ready').onclick = () => {
   const me = state.room?.players.find(p => p.id === state.clientId);
   send({ type: 'set_ready', ready: !(me?.ready) });
 };
-
 $('btn-start-game').onclick = () => send({ type: 'start_game' });
 $('btn-leave-waiting').onclick = () => send({ type: 'leave_waiting' });
 
@@ -653,52 +704,62 @@ $('btn-back-lobby').onclick = () => {
   refreshRooms();
 };
 
-// Single rule UI events
-$('op-tabs').addEventListener('click', e => {
+// Navigation between Main Screen and Sub-Pages
+$('btn-nav-single').onclick = () => showSubview('single');
+$('btn-nav-full').onclick = () => showSubview('full');
+$('btn-nav-hist-a').onclick = () => showSubview('hist-a');
+$('btn-nav-hist-b').onclick = () => showSubview('hist-b');
+document.querySelectorAll('.btn-back-main').forEach(b => {
+  b.onclick = () => showSubview('main');
+});
+
+// Single-Rule Sub-Page
+$('single-op-tabs').addEventListener('click', e => {
   const btn = e.target.closest('.op-tab');
   if (!btn) return;
-  state.activeOpTab = btn.dataset.op;
-  document.querySelectorAll('.op-tab').forEach(b => b.classList.toggle('active', b === btn));
-  renderSingleRuleGrid();
+  state.singleOpTab = btn.dataset.op;
+  $('single-op-tabs').querySelectorAll('.op-tab').forEach(b => b.classList.toggle('active', b === btn));
+  renderSinglePicker();
 });
 
 $('single-search').addEventListener('input', e => {
   state.singleSearch = e.target.value;
-  renderSingleRuleGrid();
+  renderSinglePicker();
 });
 
-$('btn-no-guess').onclick = () => send({ type: 'submit_single', ruleId: null });
+$('btn-no-guess').onclick = () => {
+  send({ type: 'submit_single', ruleId: null });
+  showToast('已選擇：不猜測');
+  showSubview('main');
+};
 
-// Full answer UI events
-$('full-search').addEventListener('input', populateFullSelect);
-$('full-select').addEventListener('change', e => {
-  if (!e.target.value) return;
-  state.fullDraftLocal[state.activeSlotIdx] = e.target.value;
-  if (state.activeSlotIdx < 4) state.activeSlotIdx++;
-  e.target.value = '';
-  renderFullSlots();
+// Full-Answer Sub-Page
+$('full-op-tabs').addEventListener('click', e => {
+  const btn = e.target.closest('.op-tab');
+  if (!btn) return;
+  state.fullOpTab = btn.dataset.op;
+  $('full-op-tabs').querySelectorAll('.op-tab').forEach(b => b.classList.toggle('active', b === btn));
+  renderFullEditor();
+});
+
+$('full-search').addEventListener('input', e => {
+  state.fullSearch = e.target.value;
+  renderFullEditor();
 });
 
 $('btn-clear-full').onclick = () => {
   state.fullDraftLocal = [null, null, null, null, null];
-  renderFullSlots();
+  state.activeSlotIdx = 0;
+  renderFullEditor();
 };
 
 $('btn-submit-full').onclick = () => {
   send({ type: 'submit_full', slots: state.fullDraftLocal });
-  showToast('已鎖定完整答案（本輪結束前仍可修改）');
+  showToast('已鎖定本輪完整答案');
+  showSubview('main');
 };
 
-// History tabs & nav
-document.querySelectorAll('.hist-tab').forEach(tab => {
-  tab.onclick = () => {
-    state.histPage = tab.dataset.hist;
-    document.querySelectorAll('.hist-tab').forEach(t => t.classList.toggle('active', t === tab));
-    $('hist-page-a').classList.toggle('hidden', state.histPage !== 'A');
-    $('hist-page-b').classList.toggle('hidden', state.histPage !== 'B');
-  };
-});
-
+// History Sub-Pages
 $('btn-prev-round-a').onclick = () => {
   state.histRoundA = Math.max(1, state.histRoundA - 1);
   renderHistoryA();
@@ -732,10 +793,10 @@ $('select-round-b').onchange = e => {
   renderHistoryB();
 };
 
-// Touch swipe support on history pages
+// Touch swipe support on History Page A
 let touchStartX = 0;
-$('hist-page-a').addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].screenX; });
-$('hist-page-a').addEventListener('touchend', e => {
+$('subview-hist-a').addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].screenX; });
+$('subview-hist-a').addEventListener('touchend', e => {
   const dx = e.changedTouches[0].screenX - touchStartX;
   if (dx > 50) $('btn-prev-round-a').click();
   else if (dx < -50) $('btn-next-round-a').click();

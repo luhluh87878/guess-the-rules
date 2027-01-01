@@ -42,8 +42,10 @@ export class RoomManager {
     const roomId = crypto.randomUUID();
     const code = mode === 'solo' ? null : this._uniqueRoomCode();
 
-    const clampedMin = mode === 'public' ? -20 : Math.max(-10000, Math.min(10000, Math.trunc(Number(minInitial) || -20)));
-    const clampedMax = mode === 'public' ? 20 : Math.max(clampedMin, Math.min(10000, Math.trunc(Number(maxInitial) || 20)));
+    const rawMin = minInitial ?? -20;
+    const rawMax = maxInitial ?? 20;
+    const clampedMin = mode === 'public' ? -20 : Math.max(-10000, Math.min(10000, Math.trunc(Number(rawMin))));
+    const clampedMax = mode === 'public' ? 20 : Math.max(clampedMin, Math.min(10000, Math.trunc(Number(rawMax))));
 
     const room = {
       id: roomId,
@@ -279,7 +281,7 @@ export class RoomManager {
       if (!p || p.forfeited) continue;
       room.currentSubmissions.set(pid, {
         singleGuess: null,
-        fullAnswer: [...p.fullDraft],
+        fullAnswer: null,
         fullSubmittedThisRound: false
       });
     }
@@ -624,12 +626,11 @@ export class RoomManager {
             singleStatus: s.singleStatus
           };
         }
-        // Human participant sees post-evaluation singleGuess, singleStatus, and fullCorrect (boolean)
+        // Human participant sees post-evaluation singleGuess (without hit/miss verdict) and fullCorrect
         return {
           playerId: s.playerId,
           playerName: s.playerName,
           singleGuess: s.singleGuess,
-          singleStatus: s.singleStatus,
           fullCorrect: s.fullCorrect
         };
       })
