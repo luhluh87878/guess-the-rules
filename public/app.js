@@ -316,8 +316,9 @@ function renderWaitingRoom(room) {
 function renderGameView(room) {
   const isSpectator = room.role === 'spectator';
 
-  // HUD (Initial Value, Latest Round Result, Countdown)
+  // HUD (Initial Value, Rule Count, Latest Round Result, Countdown)
   $('hud-initial').textContent = room.initialValue;
+  $('hud-rule-count').textContent = `${room.ruleCount || 4} 條`;
   $('hud-round-label').textContent = `第 ${room.roundNumber} 輪倒數`;
   const latestRound = room.rounds[room.rounds.length - 1];
   $('hud-result-label').textContent = latestRound ? `第 ${latestRound.roundNumber} 輪運算結果` : '基礎規則運算結果';
@@ -605,7 +606,7 @@ function renderHistoryA() {
         <span>第 0 輪：初始基準運算結果（初始數值 ${state.room?.initialValue ?? '--'}，無玩家猜測）</span>
         <strong style="font-size:1.5rem; color:#567360">${state.room?.baselineResult?.display ?? '--'}</strong>
       </div>
-      <p class="muted">此為開局時系統將「原始 5 條隱藏規則」依序套用至「初始數值」的基準運算結果。</p>
+      <p class="muted">此為開局時系統將「原始 ${state.room?.ruleCount || 4} 條隱藏規則」依序套用至「初始數值」的基準運算結果。</p>
     `;
     return;
   }

@@ -327,7 +327,7 @@ input:focus, select:focus {
 /* MAIN GAME SCREEN (Clean, focused HUD + Player Order & Choices + Navigation Tiles) */
 .hud-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 14px;
   margin-bottom: 18px;
 }
@@ -647,8 +647,11 @@ input:focus, select:focus {
 .rankings-table th { color: var(--muted); font-size: 0.85rem; }
 
 @media (max-width: 860px) {
-  .lobby-grid, .hud-grid, .nav-action-grid, .mode-buttons {
+  .lobby-grid, .nav-action-grid, .mode-buttons {
     grid-template-columns: 1fr;
+  }
+  .hud-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
   .full-slots {
     grid-template-columns: repeat(2, 1fr);
