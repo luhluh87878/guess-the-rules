@@ -205,3 +205,41 @@ test('RoomManager defaults to 4 rules and supports 1..5 rules in private/solo ro
   rm.submitFullAnswer(r.id, 'h1', ['add_1', 'add_2']);
   rm._destroyRoom(r.id);
 });
+
+test('Expert and Hard AI can deduce and submit fullAnswer from hits and constraints', () => {
+  // Hidden: +2 -> *3 -> -1 -> /5, initial 10 => (((10+2)*3)-1)/5 = 35/5 = 7
+  const aiView = {
+    ruleCount: 4,
+    initialValue: 10,
+    baselineResult: { n: '7', d: '1', display: '7' },
+    rounds: [
+      {
+        roundNumber: 1,
+        // +2 paused => ((10*3)-1)/5 = 29/5
+        result: { n: '29', d: '5', display: '29/5' },
+        playerOrder: ['p1'],
+        submissions: [{ playerId: 'p1', singleGuess: 'add_2', singleStatus: 'hit' }]
+      },
+      {
+        roundNumber: 2,
+        // *3 paused => ((10+2)-1)/5 = 11/5
+        result: { n: '11', d: '5', display: '11/5' },
+        playerOrder: ['p1'],
+        submissions: [{ playerId: 'p1', singleGuess: 'mul_3', singleStatus: 'hit' }]
+      },
+      {
+        roundNumber: 3,
+        // -1 paused => ((10+2)*3)/5 = 36/5
+        result: { n: '36', d: '5', display: '36/5' },
+        playerOrder: ['p1'],
+        submissions: [{ playerId: 'p1', singleGuess: 'sub_1', singleStatus: 'hit' }]
+      }
+    ],
+    myFullHistory: []
+  };
+
+  const hardMove = decideAiMove('hard', aiView);
+  const expertMove = decideAiMove('expert', aiView);
+  assert.deepEqual(hardMove.fullAnswer, ['add_2', 'mul_3', 'sub_1', 'div_5']);
+  assert.deepEqual(expertMove.fullAnswer, ['add_2', 'mul_3', 'sub_1', 'div_5']);
+});

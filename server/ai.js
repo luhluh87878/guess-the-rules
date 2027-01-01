@@ -237,8 +237,9 @@ export function decideAiMove(difficulty, aiView) {
     singleGuess = pickWeightedTopK(scored, 3, 0.85);
   }
 
-  // 2. Full-answer deduction
+  // 2. Full-answer deduction (distinct capability per difficulty)
   let fullAnswer = null;
+  const roundCount = aiView.rounds.length;
 
   if (hitsArr.length === ruleCount) {
     const allPerms = permutations(hitsArr);
@@ -248,7 +249,7 @@ export function decideAiMove(difficulty, aiView) {
         fullAnswer = pickRandom(valid);
       }
     } else if (difficulty === 'medium') {
-      // Medium checks only the latest round constraint (shallower than Hard/Expert)
+      // Medium checks only the latest round constraint
       const latestOnly = knowledge.roundConstraints.slice(-1);
       const shallowKnowledge = { ...knowledge, roundConstraints: latestOnly };
       const consistent = allPerms.filter(
@@ -269,26 +270,112 @@ export function decideAiMove(difficulty, aiView) {
         fullAnswer = pickRandom(consistent);
       }
     }
-  } else if (hitsArr.length === ruleCount - 1 && (difficulty === 'hard' || difficulty === 'expert')) {
-    // Deduce the last remaining rule by testing candidate rules against all round constraints
-    const validCandidates = getCandidateRules(knowledge, true);
-    const matchingSequences = [];
-
-    for (const cand of validCandidates) {
-      const fullSet = [...hitsArr, cand.id];
-      const perms = permutations(fullSet);
-      for (const p of perms) {
-        if (knowledge.failedFullAnswers.has(p.join(','))) continue;
-        if (checkSequenceAgainstConstraints(p, knowledge)) {
-          matchingSequences.push(p);
-          if (matchingSequences.length > 4) break;
+  } else if (difficulty === 'easy') {
+    // Easy: rarely takes a casual wild guess if it has at least 1 hit (or after round 4)
+    if ((hitsArr.length >= Math.max(1, ruleCount - 1) || roundCount >= 4) && Math.random() < 0.25) {
+      const pool = getCandidateRules(knowledge, false);
+      const guessSet = [...hitsArr];
+      while (guessSet.length < ruleCount && pool.length > 0) {
+        const idx = Math.floor(Math.random() * pool.length);
+        const picked = pool.splice(idx, 1)[0];
+        if (!guessSet.includes(picked.id)) guessSet.push(picked.id);
+      }
+      if (guessSet.length === ruleCount) {
+        const shuffled = [...guessSet].sort(() => Math.random() - 0.5);
+        if (!knowledge.failedFullAnswers.has(shuffled.join(','))) {
+          fullAnswer = shuffled;
         }
       }
-      if (matchingSequences.length > 4) break;
     }
+  } else if (difficulty === 'medium') {
+    // Medium: when missing 1 rule, checks candidates against the latest round only
+    if (hitsArr.length === ruleCount - 1 && roundCount >= 1) {
+      const validCandidates = getCandidateRules(knowledge, true);
+      const latestOnly = knowledge.roundConstraints.slice(-1);
+      const shallowKnowledge = { ...knowledge, roundConstraints: latestOnly };
+      const matches = [];
+      for (const cand of validCandidates) {
+        const perms = permutations([...hitsArr, cand.id]);
+        for (const p of perms) {
+          if (knowledge.failedFullAnswers.has(p.join(','))) continue;
+          if (checkSequenceAgainstConstraints(p, shallowKnowledge)) {
+            matches.push(p);
+            if (matches.length >= 6) break;
+          }
+        }
+        if (matches.length >= 6) break;
+      }
+      if (matches.length > 0 && Math.random() < 0.65) {
+        fullAnswer = pickRandom(matches);
+      }
+    }
+  } else if (difficulty === 'hard') {
+    // Hard: when missing 1 rule, solves across ALL historical round constraints
+    if (hitsArr.length === ruleCount - 1) {
+      const validCandidates = getCandidateRules(knowledge, true);
+      const matches = [];
+      for (const cand of validCandidates) {
+        const perms = permutations([...hitsArr, cand.id]);
+        for (const p of perms) {
+          if (knowledge.failedFullAnswers.has(p.join(','))) continue;
+          if (checkSequenceAgainstConstraints(p, knowledge)) {
+            matches.push(p);
+            if (matches.length > 4) break;
+          }
+        }
+        if (matches.length > 4) break;
+      }
+      if (matches.length > 0 && matches.length <= 2) {
+        fullAnswer = pickRandom(matches);
+      }
+    }
+  } else {
+    // Expert: solves missing 1 rule, OR missing 2 rules via bounded rational search across all constraints
+    if (hitsArr.length === ruleCount - 1) {
+      const validCandidates = getCandidateRules(knowledge, true);
+      const matches = [];
+      for (const cand of validCandidates) {
+        const perms = permutations([...hitsArr, cand.id]);
+        for (const p of perms) {
+          if (knowledge.failedFullAnswers.has(p.join(','))) continue;
+          if (checkSequenceAgainstConstraints(p, knowledge)) {
+            matches.push(p);
+            if (matches.length > 4) break;
+          }
+        }
+        if (matches.length > 4) break;
+      }
+      if (matches.length > 0 && matches.length <= 3) {
+        fullAnswer = pickRandom(matches);
+      }
+    } else if (hitsArr.length === ruleCount - 2 && ruleCount >= 2 && roundCount >= 1) {
+      const validCandidates = getCandidateRules(knowledge, true)
+        .map(r => ({ rule: r, score: scoreCandidateByMathClues(r, knowledge) }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, ruleCount <= 4 ? 18 : 12)
+        .map(x => x.rule);
 
-    if (matchingSequences.length === 1 || (difficulty === 'expert' && matchingSequences.length > 0 && matchingSequences.length <= 2)) {
-      fullAnswer = pickRandom(matchingSequences);
+      const matches = [];
+      for (let i = 0; i < validCandidates.length; i++) {
+        for (let j = i + 1; j < validCandidates.length; j++) {
+          const r1 = validCandidates[i];
+          const r2 = validCandidates[j];
+          if (r1.op === r2.op && knowledge.opHitCounts[r1.op] >= 1) continue;
+          const perms = permutations([...hitsArr, r1.id, r2.id]);
+          for (const p of perms) {
+            if (knowledge.failedFullAnswers.has(p.join(','))) continue;
+            if (checkSequenceAgainstConstraints(p, knowledge)) {
+              matches.push(p);
+              if (matches.length > 3) break;
+            }
+          }
+          if (matches.length > 3) break;
+        }
+        if (matches.length > 3) break;
+      }
+      if (matches.length === 1 || (matches.length === 2 && Math.random() < 0.7)) {
+        fullAnswer = pickRandom(matches);
+      }
     }
   }
 
