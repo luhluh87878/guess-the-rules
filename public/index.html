@@ -214,6 +214,10 @@
             <span class="nav-tile-title">我的完整答案紀錄</span>
             <span class="nav-tile-sub" id="nav-histb-status">查看個人判定紀錄</span>
           </button>
+          <button id="btn-nav-exclude" class="nav-tile nav-tile-exclude">
+            <span class="nav-tile-title">排除規則（拉黑）</span>
+            <span class="nav-tile-sub" id="nav-exclude-status">已拉黑 0 條規則</span>
+          </button>
         </section>
 
         <div class="main-footer-actions">
@@ -243,6 +247,32 @@
           </div>
 
           <div id="single-rule-grid" class="rule-grid"></div>
+        </div>
+      </div>
+
+      <!-- SUB-PAGE 1B: DEDICATED EXCLUSION (BLACKLIST) PAGE -->
+      <div id="subview-exclude" class="subview hidden">
+        <div class="card subpage-card">
+          <div class="subpage-header">
+            <button class="btn btn-ghost btn-sm btn-back-main">← 返回主畫面</button>
+            <h2>排除規則（拉黑不可能的運算）</h2>
+            <button id="btn-clear-exclude" class="btn btn-ghost btn-sm">全部恢復</button>
+          </div>
+          <p class="muted small">點選規則即可拉黑（再次點擊可取消）。被拉黑的規則在猜測單一規則與編輯完整答案時會變暗且無法選取。</p>
+
+          <div class="picker-toolbar">
+            <input id="exclude-search" type="text" placeholder="搜尋 103 條規則（例如 +3、×-5、/2）..." />
+            <span id="exclude-count-pill" class="badge">已拉黑 0 條</span>
+          </div>
+
+          <div class="op-tabs" id="exclude-op-tabs">
+            <button class="op-tab active" data-op="add">加法 (+)</button>
+            <button class="op-tab" data-op="sub">減法 (−)</button>
+            <button class="op-tab" data-op="mul">乘法 (×)</button>
+            <button class="op-tab" data-op="div">除法 (÷)</button>
+          </div>
+
+          <div id="exclude-rule-grid" class="rule-grid"></div>
         </div>
       </div>
 

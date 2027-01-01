@@ -10,14 +10,17 @@ const state = {
   user: null,
   room: null,
   serverOffsetMs: 0,
-  subview: 'main', // 'main' | 'single' | 'full' | 'hist-a' | 'hist-b'
+  subview: 'main', // 'main' | 'single' | 'exclude' | 'full' | 'hist-a' | 'hist-b'
   singleOpTab: 'add',
   singleSearch: '',
+  excludeOpTab: 'add',
+  excludeSearch: '',
+  excludedRules: new Set(),
   fullOpTab: 'add',
   fullSearch: '',
   activeSlotIdx: 0,
   fullDraftLocal: [null, null, null, null],
-  histRoundA: 1,
+  histRoundA: 0,
   histRoundB: 1,
   firebaseAuth: null
 };
@@ -38,14 +41,30 @@ function showView(name) {
 
 function showSubview(name) {
   state.subview = name;
-  for (const sv of ['main', 'single', 'full', 'hist-a', 'hist-b']) {
+  for (const sv of ['main', 'single', 'exclude', 'full', 'hist-a', 'hist-b']) {
     $(`subview-${sv}`).classList.toggle('hidden', sv !== name);
   }
   if (state.room?.status === 'playing') {
     if (name === 'single') renderSinglePicker();
+    if (name === 'exclude') renderExcludePicker();
     if (name === 'full') renderFullEditor();
     if (name === 'hist-a') renderHistoryA();
     if (name === 'hist-b') renderHistoryB();
+  }
+}
+
+function toggleExcludeRule(ruleId) {
+  if (!ruleId) return;
+  const label = getRuleById(ruleId)?.label || ruleId;
+  if (state.excludedRules.has(ruleId)) {
+    state.excludedRules.delete(ruleId);
+    showToast(`已取消拉黑：${label}`);
+  } else {
+    state.excludedRules.add(ruleId);
+    showToast(`已拉黑排除：${label}`);
+  }
+  if (state.room?.status === 'playing') {
+    renderGameView(state.room);
   }
 }
 
@@ -97,6 +116,7 @@ function connectWs() {
           state.histRoundA = 0;
           state.histRoundB = 1;
           state.subview = 'main';
+          state.excludedRules.clear();
         }
         if (msg.room.me?.fullDraft && (isNewRoom || state.subview !== 'full')) {
           state.fullDraftLocal = [...msg.room.me.fullDraft];
@@ -333,6 +353,7 @@ function renderGameView(room) {
   $('btn-nav-single').classList.toggle('hidden', isSpectator);
   $('btn-nav-full').classList.toggle('hidden', isSpectator);
   $('btn-nav-hist-b').classList.toggle('hidden', isSpectator);
+  $('btn-nav-exclude').classList.toggle('hidden', isSpectator);
   $('btn-forfeit').classList.toggle('hidden', isSpectator);
 
   // Main Screen: Player Order + Each Player's Choice (NO hit/miss verdict!)
@@ -340,7 +361,7 @@ function renderGameView(room) {
   listEl.innerHTML = '';
 
   if (latestRound) {
-    $('main-order-sub').textContent = `第 ${latestRound.roundNumber} 輪已結算（下列顯示所有玩家上一輪提交內容）`;
+    $('main-order-sub').textContent = `第 ${latestRound.roundNumber} 輪已結算（點擊任一玩家上輪規則可直接拉黑／取消拉黑）`;
   } else {
     $('main-order-sub').textContent = `第 ${room.roundNumber} 輪進行中（第 1 輪尚未結算，尚無上一輪提交紀錄）`;
   }
@@ -354,26 +375,34 @@ function renderGameView(room) {
 
     let choiceText = '尚未結算';
     let hasChoiceStyle = false;
+    let prevRuleId = null;
 
     if (latestRound) {
       const prevSub = latestRound.submissions.find(s => s.playerId === pid);
       if (isSpectator) {
         choiceText = prevSub?.singleStatus === 'none' ? '上輪：未猜測' : '上輪：已提交（保密）';
       } else {
-        const prevRule = prevSub?.singleGuess ? getRuleById(prevSub.singleGuess)?.label : '不猜測';
+        prevRuleId = prevSub?.singleGuess || null;
+        const prevRule = prevRuleId ? getRuleById(prevRuleId)?.label : '不猜測';
         choiceText = `上輪：${prevRule}`;
-        hasChoiceStyle = Boolean(prevSub?.singleGuess);
+        hasChoiceStyle = Boolean(prevRuleId);
       }
     }
 
     const statusSuffix = p.forfeited ? ' (已退出)' : !p.online && !p.isAi ? ' (離線)' : '';
-    row.innerHTML = `
-      <div>
-        <span class="order-num">${idx + 1}</span>
-        <strong>${escapeHtml(p.name)}</strong><span class="muted small">${statusSuffix}</span>
-      </div>
-      <span class="choice-pill ${hasChoiceStyle ? 'chosen' : ''}">${choiceText}</span>
-    `;
+    const leftDiv = document.createElement('div');
+    leftDiv.innerHTML = `<span class="order-num">${idx + 1}</span><strong>${escapeHtml(p.name)}</strong><span class="muted small">${statusSuffix}</span>`;
+
+    const pill = document.createElement('span');
+    const isExcluded = prevRuleId && state.excludedRules.has(prevRuleId);
+    pill.className = `choice-pill ${hasChoiceStyle ? 'chosen' : ''} ${!isSpectator && prevRuleId ? 'clickable' : ''} ${isExcluded ? 'excluded' : ''}`;
+    pill.textContent = choiceText;
+    if (!isSpectator && prevRuleId) {
+      pill.title = isExcluded ? '點擊取消拉黑' : '點擊拉黑此規則';
+      pill.onclick = () => toggleExcludeRule(prevRuleId);
+    }
+
+    row.append(leftDiv, pill);
     listEl.appendChild(row);
   });
 
@@ -384,6 +413,7 @@ function renderGameView(room) {
     const rc = room.ruleCount || 4;
     const filledCount = state.fullDraftLocal.filter(Boolean).length;
     $('nav-full-status').textContent = `草稿：${filledCount} / ${rc} 格 · ${room.me.fullSubmittedThisRound ? '本輪已鎖定' : '未鎖定'}`;
+    $('nav-exclude-status').textContent = `已拉黑 ${state.excludedRules.size} 條規則`;
   }
   $('nav-hista-status').textContent = `共 ${1 + room.rounds.length} 筆紀錄（含初始基準）`;
   if (!isSpectator && room.me) {
@@ -405,14 +435,34 @@ function renderSinglePicker() {
   const grid = $('single-rule-grid');
   grid.innerHTML = '';
   for (const r of filtered) {
+    const isExcluded = state.excludedRules.has(r.id);
     const btn = document.createElement('button');
-    btn.className = `rule-btn ${currentGuess === r.id ? 'selected' : ''}`;
+    btn.className = `rule-btn ${currentGuess === r.id ? 'selected' : ''} ${isExcluded ? 'excluded' : ''}`;
     btn.textContent = r.label;
+    btn.disabled = isExcluded;
     btn.onclick = () => {
+      if (state.excludedRules.has(r.id)) return;
       send({ type: 'submit_single', ruleId: r.id });
       showToast(`已選擇本輪規則：${r.label}`);
       showSubview('main');
     };
+    grid.appendChild(btn);
+  }
+}
+
+function renderExcludePicker() {
+  $('exclude-count-pill').textContent = `已拉黑 ${state.excludedRules.size} 條`;
+  const q = state.excludeSearch.trim().toLowerCase();
+  const filtered = RULES.filter(r => (q ? r.searchTokens.includes(q) : r.op === state.excludeOpTab));
+
+  const grid = $('exclude-rule-grid');
+  grid.innerHTML = '';
+  for (const r of filtered) {
+    const isExcluded = state.excludedRules.has(r.id);
+    const btn = document.createElement('button');
+    btn.className = `rule-btn ${isExcluded ? 'excluded' : ''}`;
+    btn.textContent = r.label;
+    btn.onclick = () => toggleExcludeRule(r.id);
     grid.appendChild(btn);
   }
 }
@@ -565,10 +615,13 @@ function renderFullEditor() {
   const grid = $('full-rule-grid');
   grid.innerHTML = '';
   for (const r of filtered) {
+    const isExcluded = state.excludedRules.has(r.id);
     const btn = document.createElement('button');
-    btn.className = `rule-btn ${state.fullDraftLocal[state.activeSlotIdx] === r.id ? 'selected' : ''}`;
+    btn.className = `rule-btn ${state.fullDraftLocal[state.activeSlotIdx] === r.id ? 'selected' : ''} ${isExcluded ? 'excluded' : ''}`;
     btn.textContent = r.label;
+    btn.disabled = isExcluded;
     btn.onclick = () => {
+      if (state.excludedRules.has(r.id)) return;
       state.fullDraftLocal[state.activeSlotIdx] = r.id;
       const nextEmpty = state.fullDraftLocal.findIndex((v, i) => i > state.activeSlotIdx && !v);
       if (nextEmpty !== -1) state.activeSlotIdx = nextEmpty;
@@ -614,28 +667,38 @@ function renderHistoryA() {
   const round = rounds.find(r => r.roundNumber === state.histRoundA) || rounds[rounds.length - 1];
   const isSpectator = state.room.role === 'spectator';
 
-  // NO hit/miss verdict displayed! Only player order & chosen rule
-  const rowsHtml = round.submissions
-    .map((s, idx) => {
-      const ruleLabel = isSpectator
-        ? (s.singleStatus === 'none' ? '未猜測' : '已提交（觀戰保密）')
-        : (s.singleGuess ? getRuleById(s.singleGuess)?.label : '不猜測');
-      return `
-        <div class="hist-sub-row">
-          <span><span class="order-num">${idx + 1}</span><strong>${escapeHtml(s.playerName)}</strong></span>
-          <span class="choice-pill ${!isSpectator && s.singleGuess ? 'chosen' : ''}">${ruleLabel}</span>
-        </div>
-      `;
-    })
-    .join('');
-
-  $('hist-a-body').innerHTML = `
+  // NO hit/miss verdict displayed! Only player order & chosen rule (clickable to blacklist)
+  const bodyEl = $('hist-a-body');
+  bodyEl.innerHTML = `
     <div class="hist-result-banner">
       <span>第 ${round.roundNumber} 輪公開運算結果</span>
       <strong style="font-size:1.5rem; color:#567360">${round.result.display}</strong>
     </div>
-    ${rowsHtml}
   `;
+
+  round.submissions.forEach((s, idx) => {
+    const row = document.createElement('div');
+    row.className = 'hist-sub-row';
+    const left = document.createElement('span');
+    left.innerHTML = `<span class="order-num">${idx + 1}</span><strong>${escapeHtml(s.playerName)}</strong>`;
+
+    const ruleId = !isSpectator ? (s.singleGuess || null) : null;
+    const ruleLabel = isSpectator
+      ? (s.singleStatus === 'none' ? '未猜測' : '已提交（觀戰保密）')
+      : (ruleId ? getRuleById(ruleId)?.label : '不猜測');
+    const isExcluded = ruleId && state.excludedRules.has(ruleId);
+
+    const pill = document.createElement('span');
+    pill.className = `choice-pill ${ruleId ? 'chosen clickable' : ''} ${isExcluded ? 'excluded' : ''}`;
+    pill.textContent = ruleLabel;
+    if (ruleId) {
+      pill.title = isExcluded ? '點擊取消拉黑' : '點擊拉黑此規則';
+      pill.onclick = () => toggleExcludeRule(ruleId);
+    }
+
+    row.append(left, pill);
+    bodyEl.appendChild(row);
+  });
 }
 
 function renderHistoryB() {
@@ -793,12 +856,35 @@ $('btn-back-lobby').onclick = () => {
 
 // Navigation between Main Screen and Sub-Pages
 $('btn-nav-single').onclick = () => showSubview('single');
+$('btn-nav-exclude').onclick = () => showSubview('exclude');
 $('btn-nav-full').onclick = () => showSubview('full');
 $('btn-nav-hist-a').onclick = () => showSubview('hist-a');
 $('btn-nav-hist-b').onclick = () => showSubview('hist-b');
 document.querySelectorAll('.btn-back-main').forEach(b => {
   b.onclick = () => showSubview('main');
 });
+
+// Exclusion Sub-Page
+$('exclude-op-tabs').addEventListener('click', e => {
+  const btn = e.target.closest('.op-tab');
+  if (!btn) return;
+  state.excludeOpTab = btn.dataset.op;
+  $('exclude-op-tabs').querySelectorAll('.op-tab').forEach(b => b.classList.toggle('active', b === btn));
+  renderExcludePicker();
+});
+
+$('exclude-search').addEventListener('input', e => {
+  state.excludeSearch = e.target.value;
+  renderExcludePicker();
+});
+
+$('btn-clear-exclude').onclick = () => {
+  state.excludedRules.clear();
+  showToast('已恢復全部被拉黑的規則');
+  if (state.room?.status === 'playing') {
+    renderGameView(state.room);
+  }
+};
 
 // Single-Rule Sub-Page
 $('single-op-tabs').addEventListener('click', e => {
