@@ -193,6 +193,20 @@
           <div id="main-player-list" class="player-choice-list"></div>
         </section>
 
+        <!-- Independent Reference Calculation Box (Baseline + All Submitted Rules) -->
+        <section class="card ref-calc-card" id="ref-calc-card">
+          <div class="card-header">
+            <div>
+              <h3>基準對照算式（獨立參考運算）</h3>
+              <p class="muted small" id="ref-calc-sub">基礎運算結果依序套用上輪所有玩家提交規則（供比對實際結果是否異常）</p>
+            </div>
+            <span class="badge" id="ref-calc-badge">尚未結算</span>
+          </div>
+          <div id="ref-calc-formula" class="ref-formula">
+            <span class="muted small">第 1 輪結算後將顯示對照算式與結果</span>
+          </div>
+        </section>
+
         <!-- Action Navigation Buttons to Dedicated Sub-Pages -->
         <section class="nav-action-grid" id="main-nav-grid">
           <button id="btn-nav-single" class="nav-tile nav-tile-primary nav-tile-row">
@@ -330,19 +344,19 @@
         </div>
       </div>
 
-      <!-- SUB-PAGE 4: HISTORY PAGE B (PERSONAL FULL-ANSWER VERDICTS) -->
+      <!-- SUB-PAGE 4: HISTORY PAGE B (ANONYMOUS ALL-PLAYER FULL COMBOS & PERSONAL VERDICTS) -->
       <div id="subview-hist-b" class="subview hidden">
         <div class="card subpage-card">
           <div class="subpage-header">
             <button class="btn btn-ghost btn-sm btn-back-main">← 返回主畫面</button>
-            <h2>我的完整答案判定紀錄</h2>
+            <h2>歷史完整規則紀錄</h2>
             <span></span>
           </div>
 
           <div class="hist-nav">
-            <button id="btn-prev-round-b" class="btn btn-secondary btn-sm">◀ 上一筆</button>
-            <select id="select-round-b" aria-label="選擇紀錄"></select>
-            <button id="btn-next-round-b" class="btn btn-secondary btn-sm">下一筆 ▶</button>
+            <button id="btn-prev-round-b" class="btn btn-secondary btn-sm">◀ 上一輪</button>
+            <select id="select-round-b" aria-label="選擇輪次"></select>
+            <button id="btn-next-round-b" class="btn btn-secondary btn-sm">下一輪 ▶</button>
           </div>
 
           <div id="hist-b-body" class="hist-body"></div>

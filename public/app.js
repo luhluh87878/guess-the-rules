@@ -1,4 +1,5 @@
-import { RULES, getRuleById } from '/shared/rules.js';
+import { RULES, getRuleById, applyRule } from '/shared/rules.js';
+import { deserializeRational, formatRational } from '/shared/rational.js';
 
 const $ = id => document.getElementById(id);
 
@@ -124,9 +125,7 @@ function connectWs() {
         if (msg.room.rounds.length > 0) {
           const latest = msg.room.rounds[msg.room.rounds.length - 1].roundNumber;
           if (state.histRoundA < latest) state.histRoundA = latest;
-        }
-        if (msg.room.me?.myFullHistory?.length > 0) {
-          state.histRoundB = msg.room.me.myFullHistory.length;
+          if (state.histRoundB < latest) state.histRoundB = latest;
         }
         renderRoom();
         break;
@@ -406,6 +405,9 @@ function renderGameView(room) {
     listEl.appendChild(row);
   });
 
+  // Render Independent Reference Calculation Box (Baseline + All Submitted Rules)
+  renderReferenceCalc(room, latestRound, isSpectator);
+
   // Update Nav Tile Status Subtitles & Right-side single-guess pill
   if (!isSpectator && room.me) {
     const sg = room.me.singleGuess ? getRuleById(room.me.singleGuess)?.label : '不猜測';
@@ -417,11 +419,48 @@ function renderGameView(room) {
   }
   $('nav-hista-status').textContent = `共 ${1 + room.rounds.length} 筆紀錄（含初始基準）`;
   if (!isSpectator && room.me) {
-    $('nav-histb-status').textContent = `已提交 ${room.me.myFullHistory.length} 筆`;
+    const totalCombos = room.rounds.reduce((acc, r) => acc + (r.anonymousFullCombos?.length || 0), 0);
+    $('nav-histb-status').textContent = `共 ${totalCombos} 組完整猜測（匿名）`;
   }
 
   // Re-render currently open subview
   showSubview(state.subview);
+}
+
+function renderReferenceCalc(room, latestRound, isSpectator) {
+  const card = $('ref-calc-card');
+  card.classList.toggle('hidden', isSpectator);
+  if (isSpectator) return;
+
+  const formulaEl = $('ref-calc-formula');
+  const badgeEl = $('ref-calc-badge');
+
+  if (!latestRound || !room.baselineResult) {
+    badgeEl.textContent = '尚未結算';
+    formulaEl.innerHTML = '<span class="muted small">第 1 輪結算後將顯示對照算式與結果</span>';
+    return;
+  }
+
+  // Independent calculation: start from baselineResult, apply every submitted rule in playerOrder
+  let curr = deserializeRational(room.baselineResult);
+  const tokens = [`<span class="ref-num">${escapeHtml(room.baselineResult.display)}</span>`];
+
+  for (const s of latestRound.submissions) {
+    if (!s.singleGuess) continue;
+    const rule = getRuleById(s.singleGuess);
+    if (!rule) continue;
+    curr = applyRule(curr, rule);
+    const valStr = rule.value < 0 ? `(${rule.value})` : `${rule.value}`;
+    tokens.push(`<span class="ref-op">${rule.symbol}</span>`);
+    tokens.push(`<span class="ref-num">${valStr}</span>`);
+  }
+
+  const refDisplay = formatRational(curr);
+  tokens.push('<span class="ref-eq">=</span>');
+  tokens.push(`<span class="ref-res">${escapeHtml(refDisplay)}</span>`);
+
+  badgeEl.textContent = `第 ${latestRound.roundNumber} 輪對照：${refDisplay}`;
+  formulaEl.innerHTML = tokens.join('');
 }
 
 function renderSinglePicker() {
@@ -702,38 +741,62 @@ function renderHistoryA() {
 }
 
 function renderHistoryB() {
-  const hist = state.room?.me?.myFullHistory || [];
+  const rounds = state.room?.rounds || [];
+  const myHist = state.room?.me?.myFullHistory || [];
   const sel = $('select-round-b');
   sel.innerHTML = '';
 
-  if (hist.length === 0) {
-    sel.innerHTML = '<option>尚無提交紀錄</option>';
-    $('hist-b-body').innerHTML = '<p class="muted">尚無完整答案判定紀錄。</p>';
+  if (rounds.length === 0) {
+    sel.innerHTML = '<option>尚無已結算輪次</option>';
+    $('hist-b-body').innerHTML = '<p class="muted">第 1 輪結算後將顯示各輪所有玩家的完整組合紀錄（匿名）。</p>';
     return;
   }
 
-  hist.forEach((h, i) => {
+  for (const r of rounds) {
+    const count = r.anonymousFullCombos?.length || 0;
     const opt = document.createElement('option');
-    opt.value = i + 1;
-    opt.textContent = `第 ${h.roundNumber} 輪`;
+    opt.value = String(r.roundNumber);
+    opt.textContent = `第 ${r.roundNumber} 輪（${count} 組完整猜測）`;
     sel.appendChild(opt);
-  });
+  }
 
   if (state.histRoundB < 1) state.histRoundB = 1;
-  if (state.histRoundB > hist.length) state.histRoundB = hist.length;
+  if (state.histRoundB > rounds.length) state.histRoundB = rounds.length;
   sel.value = String(state.histRoundB);
 
-  const entry = hist[state.histRoundB - 1];
-  const slotsHtml = entry.fullAnswer
-    .map((id, idx) => `<span class="choice-pill ${id ? 'chosen' : ''}">${idx + 1}. ${id ? getRuleById(id)?.label : '空'}</span>`)
-    .join(' ');
+  const round = rounds.find(r => r.roundNumber === state.histRoundB) || rounds[rounds.length - 1];
+  const combos = round.anonymousFullCombos || [];
+
+  const combosHtml = combos.length === 0
+    ? '<p class="muted small">本輪尚無玩家提交填滿全部欄位的完整組合。</p>'
+    : combos
+        .map((combo, idx) => {
+          const pills = combo
+            .map((id, slotIdx) => `<span class="choice-pill chosen">${slotIdx + 1}. ${getRuleById(id)?.label || id}</span>`)
+            .join('');
+          return `<div class="combo-row"><span class="order-num">#${idx + 1}</span>${pills}</div>`;
+        })
+        .join('');
+
+  const myEntry = myHist.find(h => h.roundNumber === round.roundNumber);
+  let myHtml = '';
+  if (myEntry) {
+    const mySlots = myEntry.fullAnswer
+      .map((id, idx) => `<span class="choice-pill ${id ? 'chosen' : ''}">${idx + 1}. ${id ? getRuleById(id)?.label : '空'}</span>`)
+      .join('');
+    myHtml = `
+      <div class="combo-group-title">我的本輪提交紀錄（<span class="${myEntry.fullCorrect ? 'status-hit' : 'status-miss'}">${myEntry.fullCorrect ? '全部正確 +15' : '錯誤 0'}</span>）</div>
+      <div class="combo-row">${mySlots}</div>
+    `;
+  }
 
   $('hist-b-body').innerHTML = `
     <div class="hist-result-banner">
-      <span>第 ${entry.roundNumber} 輪完整答案</span>
-      <strong class="${entry.fullCorrect ? 'status-hit' : 'status-miss'}">${entry.fullCorrect ? '全部正確 (+15)' : '錯誤 (0)'}</strong>
+      <span>第 ${round.roundNumber} 輪所有玩家完整組合（匿名，不顯示提交者）</span>
+      <span class="badge">${combos.length} 組</span>
     </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap">${slotsHtml}</div>
+    ${combosHtml}
+    ${myHtml}
   `;
 }
 
@@ -959,7 +1022,7 @@ $('btn-prev-round-b').onclick = () => {
   renderHistoryB();
 };
 $('btn-next-round-b').onclick = () => {
-  state.histRoundB = Math.min(state.room?.me?.myFullHistory.length || 1, state.histRoundB + 1);
+  state.histRoundB = Math.min(state.room?.rounds.length || 1, state.histRoundB + 1);
   renderHistoryB();
 };
 $('select-round-b').onchange = e => {

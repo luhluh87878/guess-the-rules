@@ -243,3 +243,21 @@ test('Expert and Hard AI can deduce and submit fullAnswer from hits and constrai
   assert.deepEqual(hardMove.fullAnswer, ['add_2', 'mul_3', 'sub_1', 'div_5']);
   assert.deepEqual(expertMove.fullAnswer, ['add_2', 'mul_3', 'sub_1', 'div_5']);
 });
+
+test('anonymousFullCombos includes only complete submissions and hides submitter identity', () => {
+  const rm = new RoomManager({ roundDurationMs: 60000 });
+  const r = rm.createRoom({ mode: 'private', hostPlayer: { id: 'h1', name: 'Host' } });
+  rm.joinRoom(r.id, { id: 'p2', name: 'P2' });
+  rm.setReady(r.id, 'p2', true);
+  rm.startGame(r.id, 'h1');
+
+  // h1 submits complete 4 rules, p2 submits incomplete 3 rules + null
+  rm.submitFullAnswer(r.id, 'h1', ['add_1', 'add_2', 'mul_2', 'div_3']);
+  rm.submitFullAnswer(r.id, 'p2', ['sub_1', 'sub_2', 'mul_3', null]);
+  rm.resolveCurrentRound(r.id);
+
+  const p2View = rm.sanitizeRoomForClient(r, 'p2');
+  assert.equal(p2View.rounds[0].anonymousFullCombos.length, 1);
+  assert.deepEqual(p2View.rounds[0].anonymousFullCombos[0], ['add_1', 'add_2', 'mul_2', 'div_3']);
+  rm._destroyRoom(r.id);
+});

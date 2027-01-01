@@ -797,4 +797,74 @@ input:focus, select:focus {
   opacity: 0.7;
 }
 
+/* Independent Reference Calculation Box */
+.ref-calc-card {
+  margin-bottom: 18px;
+  border-color: rgba(109, 130, 148, 0.32);
+}
+
+.ref-formula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ref-num {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.ref-op {
+  color: #546878;
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+
+.ref-eq {
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 1.1rem;
+  margin: 0 2px;
+}
+
+.ref-res {
+  background: var(--accent-bg);
+  border: 1px solid rgba(122, 145, 130, 0.5);
+  color: #4D6455;
+  padding: 4px 12px;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+
+.combo-group-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 12px 0 8px;
+}
+
+.combo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+
+
 

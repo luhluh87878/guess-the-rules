@@ -418,6 +418,7 @@ export class RoomManager {
     const evalRes = evaluateRound(room.initialValue, room.hiddenRules, activeOrder, submissionsObj);
 
     const publicRoundSubs = [];
+    const anonymousFullCombos = [];
     for (const pid of activeOrder) {
       const p = room.players.get(pid);
       const pr = evalRes.playerResults[pid];
@@ -445,6 +446,10 @@ export class RoomManager {
             fullAnswer: pr.fullAnswer,
             fullCorrect: pr.fullCorrect
           });
+          // Only include complete all-slot submissions, anonymously (no playerId/name)
+          if (Array.isArray(pr.fullAnswer) && pr.fullAnswer.length === room.ruleCount && pr.fullAnswer.every(Boolean)) {
+            anonymousFullCombos.push([...pr.fullAnswer]);
+          }
         }
       }
 
@@ -461,7 +466,8 @@ export class RoomManager {
       roundNumber: room.roundNumber,
       result: evalRes.result,
       playerOrder: activeOrder,
-      submissions: publicRoundSubs
+      submissions: publicRoundSubs,
+      anonymousFullCombos: shuffleArray(anonymousFullCombos)
     });
 
     if (evalRes.anyFullCorrect) {
@@ -652,6 +658,7 @@ export class RoomManager {
       roundNumber: r.roundNumber,
       result: r.result,
       playerOrder: r.playerOrder,
+      anonymousFullCombos: isSpectator ? [] : (r.anonymousFullCombos || []),
       submissions: r.submissions.map(s => {
         if (isSpectator) {
           // Section 8.2: Spectators see post-evaluation status, NOT the guessed rule content or full-answer status
