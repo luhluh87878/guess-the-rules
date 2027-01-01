@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import { drawHiddenRules, RULE_MAP } from '../shared/rules.js';
+import { drawHiddenRules, RULE_MAP, applyRuleSequence } from '../shared/rules.js';
+import { makeRational, serializeRational } from '../shared/rational.js';
 import { evaluateRound, rankPlayers } from '../shared/engine.js';
 import { decideAiMove } from './ai.js';
 import { recordPlayerGameStats } from './firebase.js';
@@ -266,6 +267,12 @@ export class RoomManager {
     room.status = 'playing';
     room.initialValue = randomIntInclusive(room.minInitial, room.maxInitial);
     room.hiddenRules = drawHiddenRules();
+    room.baselineResult = serializeRational(
+      applyRuleSequence(
+        makeRational(BigInt(room.initialValue), 1n),
+        room.hiddenRules.map(r => r.id)
+      )
+    );
     room.playerOrder = shuffleArray(Array.from(room.players.keys()));
     room.roundNumber = 0;
 
@@ -579,6 +586,7 @@ export class RoomManager {
   _buildAiView(room, aiPlayer) {
     return {
       initialValue: room.initialValue,
+      baselineResult: room.baselineResult,
       rounds: room.rounds.map(r => ({
         roundNumber: r.roundNumber,
         result: r.result,
@@ -648,6 +656,7 @@ export class RoomManager {
       minInitial: room.minInitial,
       maxInitial: room.maxInitial,
       initialValue: room.status === 'waiting' ? null : room.initialValue,
+      baselineResult: room.status === 'waiting' ? null : room.baselineResult,
       players: playersList,
       spectatorCount: room.spectators.size,
       playerOrder: room.playerOrder,

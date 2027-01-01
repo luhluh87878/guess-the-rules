@@ -119,6 +119,7 @@ test('RoomManager enforces strict server-side information isolation', () => {
   assert.equal(p2View.hiddenRules, null);
   assert.equal(specView.hiddenRules, null);
   assert.equal(h1View.players[0].score, undefined);
+  assert.ok(h1View.baselineResult && typeof h1View.baselineResult.display === 'string');
 
   // h1 sees own current guess, p2 does not
   assert.equal(h1View.me.singleGuess, 'add_1');

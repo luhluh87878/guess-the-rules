@@ -318,8 +318,10 @@ function renderGameView(room) {
   $('hud-initial').textContent = room.initialValue;
   $('hud-round-label').textContent = `第 ${room.roundNumber} 輪倒數`;
   const latestRound = room.rounds[room.rounds.length - 1];
-  $('hud-result-label').textContent = latestRound ? `第 ${latestRound.roundNumber} 輪運算結果` : '最新運算結果';
-  $('hud-latest-result').textContent = latestRound ? latestRound.result.display : '尚未結算';
+  $('hud-result-label').textContent = latestRound ? `第 ${latestRound.roundNumber} 輪運算結果` : '基礎規則運算結果';
+  $('hud-latest-result').textContent = latestRound
+    ? latestRound.result.display
+    : (room.baselineResult?.display ?? '--');
 
   $('role-badge').textContent = isSpectator ? '觀戰中' : '參賽中';
   $('spectator-count-label').textContent = `觀戰者 ${room.spectatorCount}`;
@@ -509,8 +511,14 @@ function renderHistoryA() {
   sel.innerHTML = '';
 
   if (rounds.length === 0) {
-    sel.innerHTML = '<option>尚無已結算輪次</option>';
-    $('hist-a-body').innerHTML = '<p class="muted">第 1 輪進行中，時間結束後將統一結算並公開運算結果。</p>';
+    sel.innerHTML = '<option>基礎規則運算（第 1 輪進行中）</option>';
+    $('hist-a-body').innerHTML = `
+      <div class="hist-result-banner">
+        <span>基礎規則運算結果（初始值 ${state.room.initialValue}，無玩家猜測）</span>
+        <strong style="font-size:1.5rem; color:#34d399">${state.room.baselineResult?.display ?? '--'}</strong>
+      </div>
+      <p class="muted">第 1 輪進行中，時間結束後將統一結算並公開第 1 輪結果。</p>
+    `;
     return;
   }
 

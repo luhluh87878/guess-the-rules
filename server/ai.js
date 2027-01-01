@@ -42,6 +42,17 @@ function analyzePublicKnowledge(aiView) {
 
   const roundConstraints = [];
 
+  if (aiView.baselineResult) {
+    const baseRat = deserializeRational(aiView.baselineResult);
+    roundConstraints.push({
+      roundNumber: 0,
+      pausedThisRound: new Set(),
+      wrongThisRound: [],
+      rawResult: baseRat,
+      targetHiddenOutput: baseRat
+    });
+  }
+
   for (const round of aiView.rounds) {
     const pausedThisRound = new Set();
     const wrongThisRound = [];
