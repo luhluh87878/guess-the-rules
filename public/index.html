@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《猜規則》多人運算推理競技遊戲</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">103</span>
+        <h1>猜規則</h1>
+        <span class="brand-sub">多人運算推理競技</span>
+      </div>
+      <div class="topbar-right">
+        <div id="auth-area" class="auth-area">
+          <span id="user-display" class="user-chip">訪客</span>
+          <button id="btn-google-signin" class="btn btn-secondary btn-sm">Google 登入</button>
+          <button id="btn-signout" class="btn btn-ghost btn-sm hidden">登出</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="toast" class="toast hidden" role="alert"></div>
+
+    <!-- LOBBY VIEW -->
+    <main id="view-lobby" class="view">
+      <section class="lobby-grid">
+        <div class="card hero-card">
+          <h2>開始推理對局</h2>
+          <p class="muted">系統從 103 條運算規則中抽取 5 條隱藏排列。你的每一次猜測都會改變當輪運算結果！</p>
+
+          <div class="field-row">
+            <label for="input-nickname">玩家暱稱</label>
+            <input id="input-nickname" type="text" maxlength="24" placeholder="輸入你的暱稱" />
+          </div>
+
+          <div class="mode-buttons">
+            <button id="btn-join-public" class="btn btn-primary btn-lg">
+              <strong>公開配對</strong>
+              <span>2～6 人 · 初始值 -20 ~ 20</span>
+            </button>
+            <button id="btn-create-private" class="btn btn-accent btn-lg">
+              <strong>建立私人房間</strong>
+              <span>自訂初始範圍 · 可加 AI</span>
+            </button>
+            <button id="btn-create-solo" class="btn btn-secondary btn-lg">
+              <strong>單人測試模式</strong>
+              <span>自由練習 · 不計入統計</span>
+            </button>
+          </div>
+
+          <div class="join-code-box">
+            <input id="input-room-code" type="text" maxlength="6" placeholder="輸入 6 碼房間代碼" />
+            <button id="btn-join-code" class="btn btn-primary">加入對戰</button>
+            <button id="btn-spectate-code" class="btn btn-ghost">觀戰</button>
+          </div>
+        </div>
+
+        <div class="side-stack">
+          <div class="card stats-card">
+            <div class="card-header">
+              <h3>長期戰績統計</h3>
+              <span class="badge">僅計真人正式局</span>
+            </div>
+            <div id="stats-content" class="stats-grid">
+              <div class="stat-item">
+                <span class="stat-label">平均破解輪數</span>
+                <strong id="stat-avg-crack" class="stat-val">--</strong>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">勝率</span>
+                <strong id="stat-win-rate" class="stat-val">--</strong>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">每輪猜中率</span>
+                <strong id="stat-hit-rate" class="stat-val">--</strong>
+              </div>
+            </div>
+            <p id="stats-hint" class="muted small">登入 Google 帳號即可永久保存雲端統計數據。</p>
+          </div>
+
+          <div class="card rooms-card">
+            <div class="card-header">
+              <h3>大廳房間列表</h3>
+              <button id="btn-refresh-rooms" class="btn btn-ghost btn-sm">重新整理</button>
+            </div>
+            <div id="public-rooms-list" class="rooms-list">
+              <p class="muted small">目前沒有可加入或觀戰的房間</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- WAITING ROOM VIEW -->
+    <main id="view-waiting" class="view hidden">
+      <section class="waiting-layout">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 id="waiting-title">等待室</h2>
+              <p class="muted small" id="waiting-mode-label"></p>
+            </div>
+            <div class="room-code-pill" id="waiting-code-pill">
+              代碼：<strong id="waiting-code">------</strong>
+            </div>
+          </div>
+
+          <div class="players-waiting-list" id="waiting-players"></div>
+
+          <div id="host-controls" class="host-controls hidden">
+            <h3>房主設定</h3>
+            <div id="range-settings" class="range-row">
+              <label>初始整數範圍：</label>
+              <input id="input-min-initial" type="number" min="-10000" max="10000" value="-20" />
+              <span>至</span>
+              <input id="input-max-initial" type="number" min="-10000" max="10000" value="20" />
+              <button id="btn-save-range" class="btn btn-secondary btn-sm">套用範圍</button>
+            </div>
+            <div class="ai-add-row">
+              <label>加入 AI：</label>
+              <select id="select-ai-diff">
+                <option value="easy">簡單</option>
+                <option value="medium" selected>中等</option>
+                <option value="hard">困難</option>
+                <option value="expert">專家</option>
+              </select>
+              <button id="btn-add-ai" class="btn btn-secondary btn-sm">+ 新增 AI</button>
+            </div>
+          </div>
+
+          <div class="waiting-actions">
+            <button id="btn-toggle-ready" class="btn btn-primary">準備</button>
+            <button id="btn-start-game" class="btn btn-accent hidden">開始遊戲</button>
+            <button id="btn-leave-waiting" class="btn btn-ghost">離開房間</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- GAMEPLAY VIEW -->
+    <main id="view-game" class="view hidden">
+      <!-- Permanent Top HUD (No Scores Shown During Game!) -->
+      <section class="hud-bar">
+        <div class="hud-item">
+          <span class="hud-label">初始數值</span>
+          <strong id="hud-initial" class="hud-value">--</strong>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">目前輪數</span>
+          <strong id="hud-round" class="hud-value">第 1 輪</strong>
+        </div>
+        <div class="hud-item timer-item">
+          <span class="hud-label">本輪剩餘時間</span>
+          <strong id="hud-timer" class="hud-value">120s</strong>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">最新公開結果</span>
+          <strong id="hud-latest-result" class="hud-value highlight">--</strong>
+        </div>
+        <div class="hud-actions">
+          <span id="role-badge" class="badge">參賽中</span>
+          <button id="btn-forfeit" class="btn btn-danger btn-sm">主動退出</button>
+        </div>
+      </section>
+
+      <section class="game-columns">
+        <!-- LEFT: Player Actions (Hidden for Spectators) -->
+        <div id="player-controls-col" class="game-col">
+          <!-- Single Rule Guess -->
+          <div class="card">
+            <div class="card-header">
+              <h3>本輪單一規則猜測</h3>
+              <span id="my-single-badge" class="badge badge-accent">尚未選擇（視為不猜）</span>
+            </div>
+
+            <div class="single-search-row">
+              <input id="single-search" type="text" placeholder="搜尋 103 條規則（例如 +3、×-5、/2）..." />
+              <button id="btn-no-guess" class="btn btn-ghost btn-sm">不猜測</button>
+            </div>
+
+            <div class="op-tabs" id="op-tabs">
+              <button class="op-tab active" data-op="add">加法 (+)</button>
+              <button class="op-tab" data-op="sub">減法 (−)</button>
+              <button class="op-tab" data-op="mul">乘法 (×)</button>
+              <button class="op-tab" data-op="div">除法 (÷)</button>
+            </div>
+
+            <div id="single-rule-grid" class="rule-grid"></div>
+          </div>
+
+          <!-- Full 5-Slot Answer -->
+          <div class="card">
+            <div class="card-header">
+              <h3>完整答案（5 條隱藏規則與順序）</h3>
+              <div class="btn-group">
+                <button id="btn-clear-full" class="btn btn-ghost btn-sm">全部清空</button>
+                <button id="btn-submit-full" class="btn btn-accent btn-sm">鎖定完整答案</button>
+              </div>
+            </div>
+            <p class="muted small">可拖曳欄位調整順序，未填滿五格判錯但不扣分。本輪狀態：<strong id="full-round-status">未提交</strong></p>
+
+            <div id="full-slots" class="full-slots"></div>
+
+            <div class="slot-picker">
+              <input id="full-search" type="text" placeholder="搜尋規則以填入選中欄位..." />
+              <select id="full-select" aria-label="從下拉選單選擇規則">
+                <option value="">-- 選擇規則填入目前欄位 --</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Round History & Order -->
+        <div class="game-col">
+          <div class="card">
+            <div class="card-header">
+              <h3>玩家順序（固定順位）</h3>
+              <span class="muted small" id="spectator-count-label">觀戰者：0</span>
+            </div>
+            <div id="player-order-strip" class="order-strip"></div>
+          </div>
+
+          <div class="card history-card">
+            <div class="history-tabs">
+              <button class="hist-tab active" data-hist="A">頁面 A：運算結果與單一猜測</button>
+              <button class="hist-tab" data-hist="B" id="tab-hist-b">頁面 B：我的完整答案紀錄</button>
+            </div>
+
+            <!-- Page A -->
+            <div id="hist-page-a" class="hist-page">
+              <div class="hist-nav">
+                <button id="btn-prev-round-a" class="btn btn-ghost btn-sm">◀ 上一輪</button>
+                <select id="select-round-a"></select>
+                <input id="search-round-a" type="number" min="1" placeholder="跳至輪數" class="round-jump" />
+                <button id="btn-next-round-a" class="btn btn-ghost btn-sm">下一輪 ▶</button>
+              </div>
+              <div id="hist-a-body" class="hist-body">
+                <p class="muted">第 1 輪進行中，時間結束後將統一判定並公開結果。</p>
+              </div>
+            </div>
+
+            <!-- Page B -->
+            <div id="hist-page-b" class="hist-page hidden">
+              <div class="hist-nav">
+                <button id="btn-prev-round-b" class="btn btn-ghost btn-sm">◀ 上一輪</button>
+                <select id="select-round-b"></select>
+                <button id="btn-next-round-b" class="btn btn-ghost btn-sm">下一輪 ▶</button>
+              </div>
+              <div id="hist-b-body" class="hist-body">
+                <p class="muted">尚無完整答案判定紀錄。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ENDGAME SETTLEMENT VIEW -->
+    <main id="view-ended" class="view hidden">
+      <section class="ended-layout">
+        <div class="card settlement-card">
+          <h2>遊戲結束 · 結算畫面</h2>
+          <p class="muted">隱藏的五條運算規則與正確順序已揭曉！</p>
+
+          <div class="revealed-rules-box">
+            <h3>正確隱藏規則順序</h3>
+            <div id="revealed-rules-list" class="revealed-rules"></div>
+          </div>
+
+          <h3>最終排名與分數</h3>
+          <div class="table-wrap">
+            <table class="rankings-table">
+              <thead>
+                <tr>
+                  <th>名次</th>
+                  <th>玩家</th>
+                  <th>總分</th>
+                  <th>破解輪數</th>
+                  <th>單一猜中</th>
+                  <th>完整提交次數</th>
+                </tr>
+              </thead>
+              <tbody id="rankings-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="ended-actions">
+            <button id="btn-back-lobby" class="btn btn-primary btn-lg">返回大廳</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

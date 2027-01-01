@@ -1,0 +1,25 @@
+{
+  "entities": {
+    "PlayerStats": {
+      "title": "PlayerStats",
+      "description": "Long-term formal game statistics for an authenticated player",
+      "type": "object",
+      "properties": {
+        "gamesPlayed": { "type": "integer", "minimum": 0 },
+        "gamesWon": { "type": "integer", "minimum": 0 },
+        "crackedGames": { "type": "integer", "minimum": 0 },
+        "totalCrackRounds": { "type": "integer", "minimum": 0 },
+        "hitRateSum": { "type": "number", "minimum": 0 },
+        "hitRateGames": { "type": "integer", "minimum": 0 },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["gamesPlayed", "gamesWon", "crackedGames", "totalCrackRounds", "hitRateSum", "hitRateGames"]
+    }
+  },
+  "firestore": {
+    "/player_stats/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerStats" },
+      "description": "Per-user long-term game statistics written by authoritative server"
+    }
+  }
+}

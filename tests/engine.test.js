@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { RULES, drawHiddenRules } from '../shared/rules.js';
+import { makeRational, formatRational, divRational, addRational } from '../shared/rational.js';
+import { evaluateRound, rankPlayers } from '../shared/engine.js';
+import { RoomManager } from '../server/roomManager.js';
+import { decideAiMove } from '../server/ai.js';
+
+test('103-rule library has exact counts and constraints', () => {
+  assert.equal(RULES.length, 103);
+  assert.equal(RULES.filter(r => r.op === 'add').length, 17);
+  assert.equal(RULES.filter(r => r.op === 'sub').length, 17);
+  assert.equal(RULES.filter(r => r.op === 'mul').length, 35);
+  assert.equal(RULES.filter(r => r.op === 'div').length, 34);
+  assert.ok(RULES.some(r => r.id === 'mul_0'));
+  assert.ok(RULES.some(r => r.id === 'div_1'));
+  assert.ok(!RULES.some(r => r.id === 'div_0'));
+  assert.ok(!RULES.some(r => r.id === 'add_0'));
+  assert.ok(!RULES.some(r => r.id === 'sub_0'));
+});
+
+test('drawHiddenRules draws 5 distinct rules with max 2 per op type', () => {
+  for (let i = 0; i < 50; i++) {
+    const drawn = drawHiddenRules();
+    assert.equal(drawn.length, 5);
+    const ids = new Set(drawn.map(r => r.id));
+    assert.equal(ids.size, 5);
+    const counts = { add: 0, sub: 0, mul: 0, div: 0 };
+    for (const r of drawn) counts[r.op]++;
+    for (const c of Object.values(counts)) {
+      assert.ok(c <= 2, `Op count exceeded 2: ${c}`);
+    }
+  }
+});
+
+test('Exact rational arithmetic reduces fractions and formats integers without decimals', () => {
+  const a = makeRational(10n, 1n);
+  const b = divRational(a, makeRational(3n, 1n)); // 10/3
+  assert.equal(formatRational(b), '10/3');
+  const c = addRational(b, makeRational(2n, 3n)); // 12/3 = 4
+  assert.equal(formatRational(c), '4');
+});
+
+test('Spec 4.3 example: (0 + 2 + 4 + 5) * 3 * 6 = 198', () => {
+  const hidden = ['add_1', 'add_2', 'add_3', 'add_4', 'add_5'].map(id => ({ id }));
+  const order = ['p1', 'p2', 'p3', 'p4'];
+  const subs = {
+    p1: { singleGuess: 'add_3', fullAnswer: null, fullSubmittedThisRound: false },
+    p2: { singleGuess: 'mul_3', fullAnswer: null, fullSubmittedThisRound: false },
+    p3: { singleGuess: 'add_1', fullAnswer: null, fullSubmittedThisRound: false },
+    p4: { singleGuess: 'mul_6', fullAnswer: null, fullSubmittedThisRound: false }
+  };
+
+  const res = evaluateRound(0, hidden, order, subs);
+  assert.equal(res.result.display, '198');
+  assert.equal(res.playerResults.p1.singleStatus, 'hit');
+  assert.equal(res.playerResults.p1.singlePoints, 1);
+  assert.equal(res.playerResults.p2.singleStatus, 'miss');
+  assert.equal(res.playerResults.p2.singlePoints, 0);
+  assert.equal(res.playerResults.p3.singleStatus, 'hit');
+  assert.equal(res.playerResults.p4.singleStatus, 'miss');
+});
+
+test('Spec 4.4 multiple players hitting same rule pause it once and each get +1', () => {
+  const hidden = ['add_3', 'add_1', 'add_2', 'add_4', 'add_5'].map(id => ({ id }));
+  const order = ['p1', 'p2', 'p3'];
+  const subs = {
+    p1: { singleGuess: 'add_3', fullAnswer: null, fullSubmittedThisRound: false },
+    p2: { singleGuess: 'add_3', fullAnswer: null, fullSubmittedThisRound: false },
+    p3: { singleGuess: 'mul_5', fullAnswer: null, fullSubmittedThisRound: false }
+  };
+  const res = evaluateRound(0, hidden, order, subs);
+  // (0 + 1 + 2 + 4 + 5) * 5 = 12 * 5 = 60
+  assert.equal(res.result.display, '60');
+  assert.equal(res.playerResults.p1.singlePoints, 1);
+  assert.equal(res.playerResults.p2.singlePoints, 1);
+  assert.equal(res.playerResults.p3.singlePoints, 0);
+});
+
+test('Spec 5.3 incomplete full answer is always wrong', () => {
+  const hidden = ['add_1', 'add_2', 'add_3', 'add_4', 'add_5'].map(id => ({ id }));
+  const res = evaluateRound(0, hidden, ['p1'], {
+    p1: { singleGuess: null, fullAnswer: ['add_1', 'add_2', 'add_3', 'add_4', null], fullSubmittedThisRound: true }
+  });
+  assert.equal(res.playerResults.p1.fullCorrect, false);
+  assert.equal(res.playerResults.p1.fullPoints, 0);
+  assert.equal(res.anyFullCorrect, false);
+});
+
+test('Spec 7.2 ranking tie-breakers work accurately', () => {
+  const ranked = rankPlayers([
+    { id: 'a', score: 16, crackedRound: 3, hitCount: 1, fullSubmitCount: 2 },
+    { id: 'b', score: 16, crackedRound: 2, hitCount: 1, fullSubmitCount: 5 },
+    { id: 'c', score: 16, crackedRound: 3, hitCount: 1, fullSubmitCount: 2 }
+  ]);
+  assert.equal(ranked[0].id, 'b');
+  assert.equal(ranked[0].rank, 1);
+  assert.equal(ranked[1].rank, 2);
+  assert.equal(ranked[2].rank, 2);
+});
+
+test('RoomManager enforces strict server-side information isolation', () => {
+  const rm = new RoomManager({ roundDurationMs: 5000 });
+  const room = rm.createRoom({ mode: 'private', hostPlayer: { id: 'h1', name: 'Host' } });
+  rm.joinRoom(room.id, { id: 'p2', name: 'P2' });
+  rm.setReady(room.id, 'p2', true);
+  rm.startGame(room.id, 'h1');
+  rm.joinAsSpectator(room.id, { id: 'spec1', name: 'Spec' });
+
+  rm.submitSingleGuess(room.id, 'h1', 'add_1');
+  rm.submitSingleGuess(room.id, 'p2', 'mul_2');
+
+  const h1View = rm.sanitizeRoomForClient(room, 'h1');
+  const p2View = rm.sanitizeRoomForClient(room, 'p2');
+  const specView = rm.sanitizeRoomForClient(room, 'spec1');
+
+  // Never leak hiddenRules or score during playing
+  assert.equal(h1View.hiddenRules, null);
+  assert.equal(p2View.hiddenRules, null);
+  assert.equal(specView.hiddenRules, null);
+  assert.equal(h1View.players[0].score, undefined);
+
+  // h1 sees own current guess, p2 does not
+  assert.equal(h1View.me.singleGuess, 'add_1');
+  assert.equal(p2View.me.singleGuess, 'mul_2');
+  assert.equal(specView.me, null);
+
+  // Resolve round and check spectator isolation
+  rm.resolveCurrentRound(room.id);
+  const specAfter = rm.sanitizeRoomForClient(room, 'spec1');
+  const p2After = rm.sanitizeRoomForClient(room, 'p2');
+
+  // Spectator sees status, NOT the guessed rule ID
+  assert.equal(specAfter.rounds[0].submissions[0].singleGuess, null);
+  assert.ok(['hit', 'miss', 'none'].includes(specAfter.rounds[0].submissions[0].singleStatus));
+  // Participant sees resolved singleGuess
+  assert.ok(p2After.rounds[0].submissions.some(s => s.singleGuess === 'add_1'));
+
+  rm._destroyRoom(room.id);
+});
+
+test('AI deduction engine returns valid singleGuess across all 4 difficulties', () => {
+  const aiView = {
+    initialValue: 10,
+    rounds: [
+      {
+        roundNumber: 1,
+        result: { n: '15', d: '7', display: '15/7' },
+        playerOrder: ['p1'],
+        submissions: [{ playerId: 'p1', singleGuess: 'add_1', singleStatus: 'miss' }]
+      }
+    ],
+    myFullHistory: []
+  };
+
+  for (const diff of ['easy', 'medium', 'hard', 'expert']) {
+    const move = decideAiMove(diff, aiView);
+    assert.ok(typeof move.singleGuess === 'string' && move.singleGuess.length > 0);
+  }
+});
