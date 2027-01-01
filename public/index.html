@@ -388,9 +388,9 @@
             </div>
             <div class="example-box">
               <strong>範例 B：玩家猜測如何改變結果</strong>
-              <p>延續初始數值 <code>1</code>、隱藏規則 <code>+1, +2, +3, +4, +5</code>。</p>
+              <p>假設初始數值為 <code>10</code>、隱藏規則順序為 <code>+1, +2, +3, +4, +5</code>。</p>
               <p>四位玩家依序提交：玩家 1 <code>+3</code>（猜中暫停）、玩家 2 <code>×3</code>（猜錯加入）、玩家 3 <code>+1</code>（猜中暫停）、玩家 4 <code>×6</code>（猜錯加入）。</p>
-              <p>計算過程：先執行未暫停的 <code>+2, +4, +5</code>（<code>1 + 2 + 4 + 5 = 12</code>），再依玩家順序接上猜錯的 <code>×3</code>、<code>×6</code> → <code>12 × 3 × 6 = 216</code>。</p>
+              <p>計算過程：<code>+1</code> 與 <code>+3</code> 均暫停，先執行未暫停的 <code>+2, +4, +5</code>（<code>10 + 2 + 4 + 5 = 21</code>），再依玩家順序接上猜錯的 <code>×3</code>、<code>×6</code> → <code>21 × 3 × 6 = 378</code>。</p>
             </div>
             <div class="example-box">
               <strong>範例 C：精確分數顯示</strong>
