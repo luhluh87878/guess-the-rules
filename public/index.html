@@ -17,6 +17,7 @@
         </div>
       </div>
       <div class="auth-area">
+        <button id="btn-show-rules" class="btn btn-secondary btn-sm">遊戲規則</button>
         <span id="user-display" class="user-chip">訪客</span>
         <button id="btn-google-signin" class="btn btn-secondary btn-sm">Google 登入</button>
         <button id="btn-signout" class="btn btn-ghost btn-sm hidden">登出</button>
@@ -178,9 +179,12 @@
 
         <!-- Action Navigation Buttons to Dedicated Sub-Pages -->
         <section class="nav-action-grid" id="main-nav-grid">
-          <button id="btn-nav-single" class="nav-tile nav-tile-primary">
-            <span class="nav-tile-title">選擇單一規則</span>
-            <span class="nav-tile-sub" id="nav-single-status">目前：不猜測</span>
+          <button id="btn-nav-single" class="nav-tile nav-tile-primary nav-tile-row">
+            <div class="nav-tile-left">
+              <span class="nav-tile-title">選擇單一規則</span>
+              <span class="nav-tile-sub">點擊選擇本輪要參與運算的規則</span>
+            </div>
+            <span class="choice-pill chosen nav-single-pill" id="nav-single-status">本輪：不猜測</span>
           </button>
           <button id="btn-nav-full" class="nav-tile nav-tile-accent">
             <span class="nav-tile-title">編輯完整答案</span>
@@ -336,6 +340,48 @@
         </div>
       </section>
     </main>
+
+    <!-- GAME RULES MODAL -->
+    <div id="rules-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
+      <div class="card modal-card">
+        <div class="subpage-header">
+          <h2 id="rules-modal-title">《猜規則》遊戲規則說明</h2>
+          <button id="btn-close-rules" class="btn btn-ghost btn-sm">關閉 ✕</button>
+        </div>
+        <div class="rules-modal-body">
+          <section class="rule-doc-sec">
+            <h4>1. 遊戲目標</h4>
+            <p>系統從 <strong>103 條固定規則庫</strong>（加法 <code>+1～+17</code>、減法 <code>−1～−17</code>、乘法 <code>×−17～×17</code> 含 <code>×0</code>、除法 <code>÷−17～÷−1, ÷1～÷17</code>）中抽取 <strong>5 條不重複規則</strong>並隨機排列順序（同類型最多 2 條），再產生一個整數作為初始數值。</p>
+            <p>開局第 1 輪即會公開「初始數值」與「5 條隱藏規則依序運算的基礎結果」。玩家需透過每輪觀察運算結果變化，推理出<strong>完整的 5 條隱藏規則與正確排列順序</strong>。</p>
+          </section>
+          <section class="rule-doc-sec">
+            <h4>2. 單一規則猜測如何影響當輪運算</h4>
+            <ul>
+              <li><strong>猜中隱藏規則</strong>：該隱藏規則在<strong>本輪暫停執行</strong>（多人猜中同一條只暫停一次），下一輪自動恢復。</li>
+              <li><strong>猜錯規則</strong>：該錯誤規則會<strong>依玩家固定順序</strong>接在未暫停的隱藏規則之後加入運算。</li>
+              <li><strong>不猜測</strong>：不暫停任何隱藏規則，也不增加額外運算。</li>
+              <li><strong>運算順序</strong>：每輪都從「初始數值」重新開始，嚴格依序執行（不採先乘除後加減），所有結果以<strong>精確分數或整數</strong>顯示。</li>
+            </ul>
+          </section>
+          <section class="rule-doc-sec">
+            <h4>3. 回合流程與計分</h4>
+            <ul>
+              <li>每輪固定 <strong>120 秒</strong>，時間結束後統一結算（無法提前結束）。</li>
+              <li>猜中一條單一規則：<strong>+1 分</strong>；猜錯或不猜：<strong>0 分</strong>（不扣分）。</li>
+              <li>完整答案（5 格全填且順序完全正確）：<strong>+15 分</strong>，並於該輪結束後結算勝負。未填滿五格一律判錯（不扣分）。</li>
+              <li><strong>遊戲期間隱藏所有玩家分數</strong>（包含自己），結束後才公開排名與正確規則。</li>
+            </ul>
+          </section>
+          <section class="rule-doc-sec">
+            <h4>4. 操作與房間機制</h4>
+            <ul>
+              <li><strong>完整答案編輯</strong>：短按欄位可點選規則填入；<strong>長按任一格拖移至另一格</strong>可直接調換順序。</li>
+              <li><strong>斷線重連 vs 主動退出</strong>：網路斷線可隨時重連並保留草稿；主動退出則立即棄權且無法重連，該場不納入長期統計。</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="/app.js"></script>

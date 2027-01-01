@@ -98,7 +98,7 @@ function connectWs() {
           state.histRoundB = 1;
           state.subview = 'main';
         }
-        if (msg.room.me?.fullDraft) {
+        if (msg.room.me?.fullDraft && (isNewRoom || state.subview !== 'full')) {
           state.fullDraftLocal = [...msg.room.me.fullDraft];
         }
         if (msg.room.rounds.length > 0) {
@@ -337,9 +337,9 @@ function renderGameView(room) {
   listEl.innerHTML = '';
 
   if (latestRound) {
-    $('main-order-sub').textContent = `第 ${latestRound.roundNumber} 輪已結算（下列為各玩家上輪選擇；第 ${room.roundNumber} 輪進行中）`;
+    $('main-order-sub').textContent = `第 ${latestRound.roundNumber} 輪已結算（下列顯示所有玩家上一輪提交內容）`;
   } else {
-    $('main-order-sub').textContent = `第 ${room.roundNumber} 輪進行中（結算前僅顯示你自己的選擇）`;
+    $('main-order-sub').textContent = `第 ${room.roundNumber} 輪進行中（第 1 輪尚未結算，尚無上一輪提交紀錄）`;
   }
 
   room.playerOrder.forEach((pid, idx) => {
@@ -349,14 +349,10 @@ function renderGameView(room) {
     const row = document.createElement('div');
     row.className = `player-choice-row ${isMe ? 'is-me' : ''} ${!p.online && !p.isAi ? 'offline' : ''}`;
 
-    let choiceText = '等待結算';
+    let choiceText = '尚未結算';
     let hasChoiceStyle = false;
 
-    if (isMe && room.me) {
-      const myCurr = room.me.singleGuess ? getRuleById(room.me.singleGuess)?.label : '不猜測';
-      choiceText = `本輪：${myCurr}`;
-      hasChoiceStyle = Boolean(room.me.singleGuess);
-    } else if (latestRound) {
+    if (latestRound) {
       const prevSub = latestRound.submissions.find(s => s.playerId === pid);
       if (isSpectator) {
         choiceText = prevSub?.singleStatus === 'none' ? '上輪：未猜測' : '上輪：已提交（保密）';
@@ -378,10 +374,10 @@ function renderGameView(room) {
     listEl.appendChild(row);
   });
 
-  // Update Nav Tile Status Subtitles
+  // Update Nav Tile Status Subtitles & Right-side single-guess pill
   if (!isSpectator && room.me) {
     const sg = room.me.singleGuess ? getRuleById(room.me.singleGuess)?.label : '不猜測';
-    $('nav-single-status').textContent = `目前選擇：${sg}`;
+    $('nav-single-status').textContent = `本輪：${sg}`;
     const filledCount = state.fullDraftLocal.filter(Boolean).length;
     $('nav-full-status').textContent = `草稿：${filledCount} / 5 格 · ${room.me.fullSubmittedThisRound ? '本輪已鎖定' : '未鎖定'}`;
   }
@@ -874,6 +870,13 @@ $('subview-hist-a').addEventListener('touchend', e => {
   const dx = e.changedTouches[0].screenX - touchStartX;
   if (dx > 50) $('btn-prev-round-a').click();
   else if (dx < -50) $('btn-next-round-a').click();
+});
+
+// Rules Modal
+$('btn-show-rules').onclick = () => $('rules-modal').classList.remove('hidden');
+$('btn-close-rules').onclick = () => $('rules-modal').classList.add('hidden');
+$('rules-modal').addEventListener('click', e => {
+  if (e.target === $('rules-modal')) $('rules-modal').classList.add('hidden');
 });
 
 // Boot
