@@ -897,6 +897,45 @@ $('rules-modal').addEventListener('click', e => {
   if (e.target === $('rules-modal')) $('rules-modal').classList.add('hidden');
 });
 
+// PWA Service Worker & Download to Desktop
+let deferredInstallPrompt = null;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+  $('btn-install-app').classList.add('hidden');
+}
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  $('btn-install-app').classList.add('hidden');
+  showToast('已成功安裝《猜規則》到桌面！');
+});
+
+$('btn-install-app').onclick = async () => {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    if (outcome === 'accepted') {
+      showToast('正在安裝到桌面...');
+    }
+    return;
+  }
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (isIos) {
+    showToast('請點擊瀏覽器下方「分享」圖示 → 選擇「加入主畫面」即可安裝到桌面');
+  } else {
+    showToast('請點擊瀏覽器網址列右側「安裝」圖示（或選單 ⋮ → 安裝《猜規則》）');
+  }
+};
+
 // Boot
 initFirebaseClient();
 connectWs();

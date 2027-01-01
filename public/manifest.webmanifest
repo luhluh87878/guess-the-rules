@@ -1,0 +1,23 @@
+{
+  "name": "《猜規則》多人運算推理競技遊戲",
+  "short_name": "猜規則",
+  "description": "103 條運算規則的多人即時推理競技遊戲",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#EFECE6",
+  "theme_color": "#6D8294",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
