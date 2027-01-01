@@ -94,7 +94,7 @@ function connectWs() {
         sessionStorage.setItem('gtr_roomId', msg.room.id);
 
         if (isNewRoom) {
-          state.histRoundA = 1;
+          state.histRoundA = 0;
           state.histRoundB = 1;
           state.subview = 'main';
         }
@@ -381,7 +381,7 @@ function renderGameView(room) {
     const filledCount = state.fullDraftLocal.filter(Boolean).length;
     $('nav-full-status').textContent = `草稿：${filledCount} / 5 格 · ${room.me.fullSubmittedThisRound ? '本輪已鎖定' : '未鎖定'}`;
   }
-  $('nav-hista-status').textContent = room.rounds.length > 0 ? `已結算 ${room.rounds.length} 輪` : '尚無已結算輪次';
+  $('nav-hista-status').textContent = `共 ${1 + room.rounds.length} 筆紀錄（含初始基準）`;
   if (!isSpectator && room.me) {
     $('nav-histb-status').textContent = `已提交 ${room.me.myFullHistory.length} 筆`;
   }
@@ -572,28 +572,32 @@ function renderHistoryA() {
   const sel = $('select-round-a');
   sel.innerHTML = '';
 
-  if (rounds.length === 0) {
-    sel.innerHTML = '<option>基礎規則運算（第 1 輪進行中）</option>';
-    $('hist-a-body').innerHTML = `
-      <div class="hist-result-banner">
-        <span>基礎規則運算結果（初始值 ${state.room.initialValue}，無玩家猜測）</span>
-        <strong style="font-size:1.5rem; color:#34d399">${state.room.baselineResult?.display ?? '--'}</strong>
-      </div>
-      <p class="muted">第 1 輪進行中，時間結束後將統一結算並公開第 1 輪結果。</p>
-    `;
-    return;
-  }
+  const opt0 = document.createElement('option');
+  opt0.value = '0';
+  opt0.textContent = `第 0 輪：初始基準（結果：${state.room?.baselineResult?.display ?? '--'}）`;
+  sel.appendChild(opt0);
 
   for (const r of rounds) {
     const opt = document.createElement('option');
-    opt.value = r.roundNumber;
+    opt.value = String(r.roundNumber);
     opt.textContent = `第 ${r.roundNumber} 輪（結果：${r.result.display}）`;
     sel.appendChild(opt);
   }
 
-  if (state.histRoundA < 1) state.histRoundA = 1;
+  if (state.histRoundA < 0) state.histRoundA = 0;
   if (state.histRoundA > rounds.length) state.histRoundA = rounds.length;
   sel.value = String(state.histRoundA);
+
+  if (state.histRoundA === 0) {
+    $('hist-a-body').innerHTML = `
+      <div class="hist-result-banner">
+        <span>第 0 輪：初始基準運算結果（初始數值 ${state.room?.initialValue ?? '--'}，無玩家猜測）</span>
+        <strong style="font-size:1.5rem; color:#567360">${state.room?.baselineResult?.display ?? '--'}</strong>
+      </div>
+      <p class="muted">此為開局時系統將「原始 5 條隱藏規則」依序套用至「初始數值」的基準運算結果。</p>
+    `;
+    return;
+  }
 
   const round = rounds.find(r => r.roundNumber === state.histRoundA) || rounds[rounds.length - 1];
   const isSpectator = state.room.role === 'spectator';
@@ -616,7 +620,7 @@ function renderHistoryA() {
   $('hist-a-body').innerHTML = `
     <div class="hist-result-banner">
       <span>第 ${round.roundNumber} 輪公開運算結果</span>
-      <strong style="font-size:1.5rem; color:#34d399">${round.result.display}</strong>
+      <strong style="font-size:1.5rem; color:#567360">${round.result.display}</strong>
     </div>
     ${rowsHtml}
   `;
@@ -831,11 +835,11 @@ $('btn-submit-full').onclick = () => {
 
 // History Sub-Pages
 $('btn-prev-round-a').onclick = () => {
-  state.histRoundA = Math.max(1, state.histRoundA - 1);
+  state.histRoundA = Math.max(0, state.histRoundA - 1);
   renderHistoryA();
 };
 $('btn-next-round-a').onclick = () => {
-  state.histRoundA = Math.min(state.room?.rounds.length || 1, state.histRoundA + 1);
+  state.histRoundA = Math.min(state.room?.rounds.length || 0, state.histRoundA + 1);
   renderHistoryA();
 };
 $('select-round-a').onchange = e => {
@@ -844,7 +848,7 @@ $('select-round-a').onchange = e => {
 };
 $('search-round-a').onchange = e => {
   const n = Number(e.target.value);
-  if (n >= 1) {
+  if (!Number.isNaN(n) && n >= 0) {
     state.histRoundA = n;
     renderHistoryA();
   }

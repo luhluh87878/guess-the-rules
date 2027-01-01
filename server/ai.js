@@ -175,6 +175,20 @@ function scoreCandidateByMathClues(rule, knowledge) {
   return score;
 }
 
+function pickWeightedTopK(scored, k, temperature = 1.0) {
+  const sorted = [...scored].sort((a, b) => b.score - a.score);
+  const pool = sorted.slice(0, Math.min(k, sorted.length));
+  const maxScore = pool[0].score;
+  const weights = pool.map(item => Math.exp((item.score - maxScore) / Math.max(0.1, temperature)));
+  const total = weights.reduce((acc, w) => acc + w, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < pool.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return pool[i].rule.id;
+  }
+  return pool[pool.length - 1].rule.id;
+}
+
 export function decideAiMove(difficulty, aiView) {
   const knowledge = analyzePublicKnowledge(aiView);
   const hitsArr = Array.from(knowledge.confirmedHits);
@@ -190,32 +204,36 @@ export function decideAiMove(difficulty, aiView) {
   }
 
   if (difficulty === 'easy') {
+    // Easy: Pure random among unconfirmed rules (shallow, no math clues, no op-limit elimination)
     singleGuess = pickRandom(candidates).id;
   } else if (difficulty === 'medium') {
+    // Medium: Op-limit elimination + basic math clues with wide top-8 stochastic sampling
     const scored = candidates.map(r => ({
       rule: r,
-      score: scoreCandidateByMathClues(r, knowledge) + Math.random() * 2
+      score: scoreCandidateByMathClues(r, knowledge) + Math.random() * 1.5
     }));
-    scored.sort((a, b) => b.score - a.score);
-    singleGuess = scored[0].rule.id;
-  } else {
-    // hard & expert: score by math clues + op diversity + information gain
+    singleGuess = pickWeightedTopK(scored, 8, 2.5);
+  } else if (difficulty === 'hard') {
+    // Hard: Math clues + op diversity + top-4 stochastic sampling so multiple Hard AIs diverge
     const scored = candidates.map(r => {
       let s = scoreCandidateByMathClues(r, knowledge);
-      if (difficulty === 'expert') {
-        // Prefer testing unconfirmed ops & informative values (div/mul split hypotheses faster)
-        if (r.op === 'mul' || r.op === 'div') s += 1.2;
-        if (r.id === 'mul_0' && knowledge.roundConstraints.some(rc => rc.targetHiddenOutput?.n === 0n)) {
-          s += 6;
-        }
-        s += Math.random() * 0.4;
-      } else {
-        s += Math.random() * 1.0;
-      }
+      if (knowledge.opHitCounts[r.op] === 0) s += 0.8;
+      s += Math.random() * 0.8;
       return { rule: r, score: s };
     });
-    scored.sort((a, b) => b.score - a.score);
-    singleGuess = scored[0].rule.id;
+    singleGuess = pickWeightedTopK(scored, 4, 1.4);
+  } else {
+    // Expert: Full information-gain heuristics + top-3 weighted sampling to avoid identical AI collisions
+    const hasZeroTarget = knowledge.roundConstraints.some(rc => rc.targetHiddenOutput?.n === 0n);
+    const scored = candidates.map(r => {
+      let s = scoreCandidateByMathClues(r, knowledge);
+      if (r.op === 'mul' || r.op === 'div') s += 1.4;
+      if (knowledge.opHitCounts[r.op] === 0) s += 0.9;
+      if (r.id === 'mul_0' && hasZeroTarget) s += 6;
+      s += Math.random() * 0.6;
+      return { rule: r, score: s };
+    });
+    singleGuess = pickWeightedTopK(scored, 3, 0.85);
   }
 
   // 2. Full-answer deduction
@@ -228,6 +246,18 @@ export function decideAiMove(difficulty, aiView) {
       if (valid.length > 0) {
         fullAnswer = pickRandom(valid);
       }
+    } else if (difficulty === 'medium') {
+      // Medium checks only the latest round constraint (shallower than Hard/Expert)
+      const latestOnly = knowledge.roundConstraints.slice(-1);
+      const shallowKnowledge = { ...knowledge, roundConstraints: latestOnly };
+      const consistent = allPerms.filter(
+        p =>
+          !knowledge.failedFullAnswers.has(p.join(',')) &&
+          checkSequenceAgainstConstraints(p, shallowKnowledge)
+      );
+      if (consistent.length > 0) {
+        fullAnswer = pickRandom(consistent);
+      }
     } else {
       const consistent = allPerms.filter(
         p =>
@@ -235,12 +265,11 @@ export function decideAiMove(difficulty, aiView) {
           checkSequenceAgainstConstraints(p, knowledge)
       );
       if (consistent.length > 0) {
-        // Expert/Hard submit when consistent; medium submits a consistent one too
         fullAnswer = pickRandom(consistent);
       }
     }
   } else if (hitsArr.length === 4 && (difficulty === 'hard' || difficulty === 'expert')) {
-    // Try to deduce the 5th rule by testing candidate rules against all round constraints!
+    // Deduce the 5th rule by testing candidate rules against all round constraints
     const validCandidates = getCandidateRules(knowledge, true);
     const matchingSequences = [];
 
@@ -251,14 +280,14 @@ export function decideAiMove(difficulty, aiView) {
         if (knowledge.failedFullAnswers.has(p.join(','))) continue;
         if (checkSequenceAgainstConstraints(p, knowledge)) {
           matchingSequences.push(p);
-          if (matchingSequences.length > 3) break;
+          if (matchingSequences.length > 4) break;
         }
       }
-      if (matchingSequences.length > 3) break;
+      if (matchingSequences.length > 4) break;
     }
 
     if (matchingSequences.length === 1 || (difficulty === 'expert' && matchingSequences.length > 0 && matchingSequences.length <= 2)) {
-      fullAnswer = matchingSequences[0];
+      fullAnswer = pickRandom(matchingSequences);
     }
   }
 

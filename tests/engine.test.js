@@ -172,3 +172,20 @@ test('Initial value is never 0 and [0, 0] range is rejected', () => {
   assert.throws(() => rm.updateSettings(r2.id, 'h1', { minInitial: 0, maxInitial: 0 }));
   rm._destroyRoom(r2.id);
 });
+
+test('Multiple AIs of the same difficulty exhibit stochastic diversity', () => {
+  const aiView = {
+    initialValue: 10,
+    baselineResult: { n: '15', d: '7', display: '15/7' },
+    rounds: [],
+    myFullHistory: []
+  };
+
+  for (const diff of ['easy', 'medium', 'hard', 'expert']) {
+    const guesses = new Set();
+    for (let i = 0; i < 20; i++) {
+      guesses.add(decideAiMove(diff, aiView).singleGuess);
+    }
+    assert.ok(guesses.size >= 2, `Expected stochastic diversity for ${diff}, got ${guesses.size}`);
+  }
+});
