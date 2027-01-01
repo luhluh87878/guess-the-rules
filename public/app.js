@@ -472,7 +472,7 @@ function renderSinglePicker() {
   const filtered = RULES.filter(r => (q ? r.searchTokens.includes(q) : r.op === state.singleOpTab));
 
   const grid = $('single-rule-grid');
-  grid.innerHTML = '';
+  const frag = document.createDocumentFragment();
   for (const r of filtered) {
     const isExcluded = state.excludedRules.has(r.id);
     const btn = document.createElement('button');
@@ -485,8 +485,9 @@ function renderSinglePicker() {
       showToast(`已選擇：${r.label}`);
       showSubview('main');
     };
-    grid.appendChild(btn);
+    frag.appendChild(btn);
   }
+  grid.replaceChildren(frag);
 }
 
 function renderExcludePicker() {
@@ -495,15 +496,16 @@ function renderExcludePicker() {
   const filtered = RULES.filter(r => (q ? r.searchTokens.includes(q) : r.op === state.excludeOpTab));
 
   const grid = $('exclude-rule-grid');
-  grid.innerHTML = '';
+  const frag = document.createDocumentFragment();
   for (const r of filtered) {
     const isExcluded = state.excludedRules.has(r.id);
     const btn = document.createElement('button');
     btn.className = `rule-btn ${isExcluded ? 'excluded' : ''}`;
     btn.textContent = r.label;
     btn.onclick = () => toggleExcludeRule(r.id);
-    grid.appendChild(btn);
+    frag.appendChild(btn);
   }
+  grid.replaceChildren(frag);
 }
 
 function renderFullEditor() {
@@ -536,6 +538,7 @@ function renderFullEditor() {
     const cleanupDrag = () => {
       clearTimeout(pressTimer);
       pressTimer = null;
+      box.style.touchAction = '';
       box.classList.remove('slot-dragging');
       container.querySelectorAll('.slot-drop-target').forEach(el => el.classList.remove('slot-drop-target'));
     };
@@ -549,6 +552,7 @@ function renderFullEditor() {
 
       pressTimer = setTimeout(() => {
         isDragging = true;
+        box.style.touchAction = 'none';
         box.classList.add('slot-dragging');
         try { box.setPointerCapture(e.pointerId); } catch {}
       }, 240);
@@ -652,7 +656,7 @@ function renderFullEditor() {
   const q = state.fullSearch.trim().toLowerCase();
   const filtered = RULES.filter(r => (q ? r.searchTokens.includes(q) : r.op === state.fullOpTab));
   const grid = $('full-rule-grid');
-  grid.innerHTML = '';
+  const frag = document.createDocumentFragment();
   for (const r of filtered) {
     const isExcluded = state.excludedRules.has(r.id);
     const btn = document.createElement('button');
@@ -667,8 +671,9 @@ function renderFullEditor() {
       else if (state.activeSlotIdx < ruleCount - 1) state.activeSlotIdx++;
       renderFullEditor();
     };
-    grid.appendChild(btn);
+    frag.appendChild(btn);
   }
+  grid.replaceChildren(frag);
 }
 
 function renderHistoryA() {
@@ -834,11 +839,16 @@ function escapeHtml(str) {
 }
 
 // Timer loop
+let lastTimerText = '';
 setInterval(() => {
   if (state.room?.status === 'playing' && state.room.roundEndsAt) {
     const now = Date.now() + state.serverOffsetMs;
     const remSec = Math.max(0, Math.ceil((state.room.roundEndsAt - now) / 1000));
-    $('hud-timer').textContent = `${remSec}s`;
+    const nextText = `${remSec}s`;
+    if (nextText !== lastTimerText) {
+      lastTimerText = nextText;
+      $('hud-timer').textContent = nextText;
+    }
   }
 }, 250);
 
