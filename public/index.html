@@ -16,12 +16,12 @@
         <span class="brand-badge">103</span>
         <div class="brand-text">
           <h1>猜規則</h1>
-          <span class="brand-sub">算式推理競技</span>
+          <span class="brand-sub">多人數字推理</span>
         </div>
       </div>
       <div class="auth-area">
         <button id="btn-install-app" class="btn btn-primary btn-sm">下載到桌面</button>
-        <button id="btn-show-rules" class="btn btn-secondary btn-sm">玩法說明</button>
+        <button id="btn-show-rules" class="btn btn-secondary btn-sm">規則說明</button>
         <span id="user-display" class="user-chip">訪客</span>
         <button id="btn-google-signin" class="btn btn-secondary btn-sm">Google 登入</button>
         <button id="btn-signout" class="btn btn-ghost btn-sm hidden">登出</button>
@@ -34,46 +34,46 @@
     <main id="view-lobby" class="view">
       <section class="lobby-grid">
         <div class="card hero-card">
-          <div class="hero-tag">算式破譯 · 即時對戰</div>
-          <h2>解開隱藏的運算公式</h2>
-          <p class="muted">從 103 條運算中找出隱藏規則與順序。你出的每一招都會直接改寫當輪結果，考驗推理與心理博弈。</p>
+          <div class="hero-tag">103 條運算規則</div>
+          <h2>猜規則</h2>
+          <p class="muted">觀察每輪的計算結果，找出系統隱藏的運算規則與順序。</p>
 
           <div class="field-row">
-            <label for="input-nickname">你的暱稱</label>
-            <input id="input-nickname" type="text" maxlength="24" placeholder="輸入遊戲暱稱" />
+            <label for="input-nickname">暱稱</label>
+            <input id="input-nickname" type="text" maxlength="24" placeholder="請輸入暱稱" />
           </div>
 
           <div class="mode-buttons">
             <button id="btn-join-public" class="mode-btn mode-primary">
-              <strong>快速配對</strong>
+              <strong>隨機配對</strong>
               <span>2～6 人 · 4 條規則 · -20～20</span>
             </button>
             <button id="btn-create-private" class="mode-btn mode-accent">
-              <strong>開私人房</strong>
-              <span>自訂規則數與範圍 · 可加電腦</span>
+              <strong>私人房間</strong>
+              <span>可調規則數與範圍 · 可加電腦</span>
             </button>
             <button id="btn-create-solo" class="mode-btn mode-secondary">
-              <strong>單人練習</strong>
-              <span>自由調整設定 · 不計戰績</span>
+              <strong>單人模式</strong>
+              <span>自己測試 · 不計戰績</span>
             </button>
           </div>
 
           <div class="join-code-box">
-            <input id="input-room-code" type="text" maxlength="6" placeholder="輸入 6 碼房號" />
-            <button id="btn-join-code" class="btn btn-primary">加入房間</button>
-            <button id="btn-spectate-code" class="btn btn-ghost">旁觀</button>
+            <input id="input-room-code" type="text" maxlength="6" placeholder="輸入房間代碼" />
+            <button id="btn-join-code" class="btn btn-primary">加入</button>
+            <button id="btn-spectate-code" class="btn btn-ghost">觀戰</button>
           </div>
         </div>
 
         <div class="side-stack">
           <div class="card">
             <div class="card-header">
-              <h3>個人戰績</h3>
-              <span class="badge">正式對戰</span>
+              <h3>我的戰績</h3>
+              <span class="badge">真人對戰</span>
             </div>
             <div class="stats-grid">
               <div class="stat-item">
-                <span class="stat-label">平均破關輪數</span>
+                <span class="stat-label">平均猜對輪數</span>
                 <strong id="stat-avg-crack" class="stat-val">--</strong>
               </div>
               <div class="stat-item">
@@ -81,20 +81,20 @@
                 <strong id="stat-win-rate" class="stat-val">--</strong>
               </div>
               <div class="stat-item">
-                <span class="stat-label">命中率</span>
+                <span class="stat-label">猜中率</span>
                 <strong id="stat-hit-rate" class="stat-val">--</strong>
               </div>
             </div>
-            <p id="stats-hint" class="muted small">登入 Google 帳號即可保存戰績。</p>
+            <p id="stats-hint" class="muted small">登入 Google 帳號可記錄戰績。</p>
           </div>
 
           <div class="card">
             <div class="card-header">
-              <h3>進行中房間</h3>
-              <button id="btn-refresh-rooms" class="btn btn-ghost btn-sm">重整</button>
+              <h3>房間列表</h3>
+              <button id="btn-refresh-rooms" class="btn btn-ghost btn-sm">重新整理</button>
             </div>
             <div id="public-rooms-list" class="rooms-list">
-              <p class="muted small">目前沒有開放中的房間</p>
+              <p class="muted small">目前沒有房間</p>
             </div>
           </div>
         </div>
@@ -107,11 +107,11 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <h2>遊戲大廳</h2>
+              <h2>等待室</h2>
               <p class="muted small" id="waiting-mode-label"></p>
             </div>
             <div class="room-code-pill" id="waiting-code-pill">
-              房號 <strong id="waiting-code">------</strong>
+              代碼 <strong id="waiting-code">------</strong>
             </div>
           </div>
 
@@ -124,7 +124,7 @@
               <input id="input-min-initial" type="number" min="-10000" max="10000" value="-20" />
               <span class="muted">～</span>
               <input id="input-max-initial" type="number" min="-10000" max="10000" value="20" />
-              <label>隱藏規則</label>
+              <label>規則數量</label>
               <select id="select-rule-count" aria-label="選擇隱藏規則數量">
                 <option value="1">1 條</option>
                 <option value="2">2 條</option>
@@ -135,20 +135,20 @@
               <button id="btn-save-range" class="btn btn-secondary btn-sm">套用</button>
             </div>
             <div class="ai-add-row">
-              <label>加入電腦玩家</label>
+              <label>電腦玩家</label>
               <select id="select-ai-diff">
                 <option value="easy">簡單</option>
                 <option value="medium" selected>中等</option>
                 <option value="hard">困難</option>
                 <option value="expert">專家</option>
               </select>
-              <button id="btn-add-ai" class="btn btn-secondary btn-sm">+ 加入電腦</button>
+              <button id="btn-add-ai" class="btn btn-secondary btn-sm">+ 新增電腦</button>
             </div>
           </div>
 
           <div class="waiting-actions">
             <button id="btn-toggle-ready" class="btn btn-primary">準備</button>
-            <button id="btn-start-game" class="btn btn-accent hidden">開始對局</button>
+            <button id="btn-start-game" class="btn btn-accent hidden">開始遊戲</button>
             <button id="btn-leave-waiting" class="btn btn-ghost">離開</button>
           </div>
         </div>
@@ -165,7 +165,7 @@
             <strong id="hud-initial" class="hud-value">--</strong>
           </div>
           <div class="hud-card">
-            <span class="hud-label">謎底數量</span>
+            <span class="hud-label">規則數量</span>
             <strong id="hud-rule-count" class="hud-value">--</strong>
           </div>
           <div class="hud-card hud-card-result">
@@ -182,12 +182,12 @@
         <section class="card main-order-card">
           <div class="card-header">
             <div>
-              <h3 id="main-order-title">出招順序</h3>
+              <h3 id="main-order-title">玩家順序</h3>
               <p class="muted small" id="main-order-sub">第 1 輪進行中</p>
             </div>
             <div class="header-badges">
-              <span id="role-badge" class="badge">對戰中</span>
-              <span id="spectator-count-label" class="badge">旁觀 0</span>
+              <span id="role-badge" class="badge">遊戲中</span>
+              <span id="spectator-count-label" class="badge">觀戰 0</span>
             </div>
           </div>
           <div id="main-player-list" class="player-choice-list"></div>
@@ -197,13 +197,13 @@
         <section class="card ref-calc-card" id="ref-calc-card">
           <div class="card-header">
             <div>
-              <h3>對照算式</h3>
-              <p class="muted small" id="ref-calc-sub">基礎值接續上輪全體出招的參考結果</p>
+              <h3>參考算式</h3>
+              <p class="muted small" id="ref-calc-sub">基礎結果依序套用上輪所有玩家猜測</p>
             </div>
-            <span class="badge" id="ref-calc-badge">等待首輪</span>
+            <span class="badge" id="ref-calc-badge">第 1 輪結算後顯示</span>
           </div>
           <div id="ref-calc-formula" class="ref-formula">
-            <span class="muted small">第 1 輪結束後顯示</span>
+            <span class="muted small">第 1 輪結算後顯示</span>
           </div>
         </section>
 
@@ -211,31 +211,31 @@
         <section class="nav-action-grid" id="main-nav-grid">
           <button id="btn-nav-single" class="nav-tile nav-tile-primary nav-tile-row">
             <div class="nav-tile-left">
-              <span class="nav-tile-title">單一猜測</span>
-              <span class="nav-tile-sub">挑選本輪要出的運算</span>
+              <span class="nav-tile-title">猜一條規則</span>
+              <span class="nav-tile-sub">選擇這輪要猜的運算</span>
             </div>
-            <span class="choice-pill chosen nav-single-pill" id="nav-single-status">本輪：不出招</span>
+            <span class="choice-pill chosen nav-single-pill" id="nav-single-status">這輪：不猜</span>
           </button>
           <button id="btn-nav-full" class="nav-tile nav-tile-accent">
-            <span class="nav-tile-title">填寫謎底</span>
+            <span class="nav-tile-title">填寫完整答案</span>
             <span class="nav-tile-sub" id="nav-full-status">草稿 0 / 4</span>
           </button>
           <button id="btn-nav-hist-a" class="nav-tile">
             <span class="nav-tile-title">歷輪紀錄</span>
-            <span class="nav-tile-sub" id="nav-hista-status">共 1 筆紀錄</span>
+            <span class="nav-tile-sub" id="nav-hista-status">共 1 筆</span>
           </button>
           <button id="btn-nav-hist-b" class="nav-tile">
-            <span class="nav-tile-title">猜題組合紀錄</span>
+            <span class="nav-tile-title">完整答案紀錄</span>
             <span class="nav-tile-sub" id="nav-histb-status">共 0 組</span>
           </button>
           <button id="btn-nav-exclude" class="nav-tile nav-tile-exclude">
-            <span class="nav-tile-title">排除筆記</span>
-            <span class="nav-tile-sub" id="nav-exclude-status">已劃掉 0 條</span>
+            <span class="nav-tile-title">排除規則</span>
+            <span class="nav-tile-sub" id="nav-exclude-status">已排除 0 條</span>
           </button>
         </section>
 
         <div class="main-footer-actions">
-          <button id="btn-forfeit" class="btn btn-danger btn-sm">認輸離場</button>
+          <button id="btn-forfeit" class="btn btn-danger btn-sm">退出遊戲</button>
         </div>
       </div>
 
@@ -244,13 +244,13 @@
         <div class="card subpage-card">
           <div class="subpage-header">
             <button class="btn btn-ghost btn-sm btn-back-main">← 返回</button>
-            <h2>單一猜測</h2>
-            <span id="single-current-pill" class="badge badge-accent">目前：不出招</span>
+            <h2>猜一條規則</h2>
+            <span id="single-current-pill" class="badge badge-accent">目前：不猜</span>
           </div>
 
           <div class="picker-toolbar">
-            <input id="single-search" type="text" placeholder="搜尋運算（如 +3、×-5、/2）" />
-            <button id="btn-no-guess" class="btn btn-secondary">本輪不出招</button>
+            <input id="single-search" type="text" placeholder="搜尋規則（如 +3、×-5、/2）" />
+            <button id="btn-no-guess" class="btn btn-secondary">這輪不猜</button>
           </div>
 
           <div class="op-tabs" id="single-op-tabs">
@@ -269,14 +269,14 @@
         <div class="card subpage-card">
           <div class="subpage-header">
             <button class="btn btn-ghost btn-sm btn-back-main">← 返回</button>
-            <h2>排除筆記</h2>
-            <button id="btn-clear-exclude" class="btn btn-ghost btn-sm">全部復原</button>
+            <h2>排除規則</h2>
+            <button id="btn-clear-exclude" class="btn btn-ghost btn-sm">全部取消</button>
           </div>
-          <p class="muted small">點選運算即可劃掉排除，之後猜測與填寫謎底時會自動鎖定。</p>
+          <p class="muted small">點選不想選的規則即可標記排除，猜規則與填答案時會鎖定無法點選。</p>
 
           <div class="picker-toolbar">
-            <input id="exclude-search" type="text" placeholder="搜尋運算（如 +3、×-5、/2）" />
-            <span id="exclude-count-pill" class="badge">已劃掉 0 條</span>
+            <input id="exclude-search" type="text" placeholder="搜尋規則（如 +3、×-5、/2）" />
+            <span id="exclude-count-pill" class="badge">已排除 0 條</span>
           </div>
 
           <div class="op-tabs" id="exclude-op-tabs">
@@ -295,22 +295,22 @@
         <div class="card subpage-card">
           <div class="subpage-header">
             <button class="btn btn-ghost btn-sm btn-back-main">← 返回</button>
-            <h2 id="full-editor-title">填寫謎底（4 條）</h2>
+            <h2 id="full-editor-title">填寫完整答案（4 條）</h2>
             <div class="btn-group">
               <button id="btn-clear-full" class="btn btn-ghost btn-sm">清空</button>
-              <button id="btn-submit-full" class="btn btn-accent">鎖定謎底</button>
+              <button id="btn-submit-full" class="btn btn-accent">送出答案</button>
             </div>
           </div>
 
-          <p class="muted small">點選欄位後點擊下方運算即可填入；<strong>長按任一格拖移至另一格可直接互換</strong>。</p>
+          <p class="muted small">點選格子後點擊下方規則填入；<strong>長按任一格拖移到另一格可直接對調</strong>。</p>
 
           <div id="full-slots" class="full-slots"></div>
 
           <div class="picker-divider"></div>
 
           <div class="picker-toolbar">
-            <input id="full-search" type="text" placeholder="搜尋運算填入（如 +3、×-5、/2）" />
-            <span class="badge" id="full-round-badge">尚未鎖定</span>
+            <input id="full-search" type="text" placeholder="搜尋規則（如 +3、×-5、/2）" />
+            <span class="badge" id="full-round-badge">尚未送出</span>
           </div>
 
           <div class="op-tabs" id="full-op-tabs">
@@ -349,7 +349,7 @@
         <div class="card subpage-card">
           <div class="subpage-header">
             <button class="btn btn-ghost btn-sm btn-back-main">← 返回</button>
-            <h2>猜題組合紀錄</h2>
+            <h2>完整答案紀錄</h2>
             <span></span>
           </div>
 
@@ -368,16 +368,16 @@
     <main id="view-ended" class="view hidden">
       <section class="ended-layout">
         <div class="card settlement-card">
-          <div class="hero-tag">FINAL RESULTS</div>
-          <h2>對局結算</h2>
-          <p class="muted">隱藏公式已全面公開！</p>
+          <div class="hero-tag">遊戲結束</div>
+          <h2>本局結算</h2>
+          <p class="muted">本局的隱藏規則與排名如下：</p>
 
           <div class="revealed-rules-box">
-            <h3>正確謎底順序</h3>
+            <h3>隱藏規則正解</h3>
             <div id="revealed-rules-list" class="revealed-rules"></div>
           </div>
 
-          <h3>排行榜</h3>
+          <h3>排名與分數</h3>
           <div class="table-wrap">
             <table class="rankings-table">
               <thead>
@@ -385,9 +385,9 @@
                   <th>名次</th>
                   <th>玩家</th>
                   <th>總分</th>
-                  <th>破關輪數</th>
-                  <th>單一命中</th>
-                  <th>猜題次數</th>
+                  <th>猜對輪數</th>
+                  <th>猜中次數</th>
+                  <th>送出次數</th>
                 </tr>
               </thead>
               <tbody id="rankings-tbody"></tbody>
@@ -395,7 +395,7 @@
           </div>
 
           <div class="ended-actions">
-            <button id="btn-back-lobby" class="btn btn-primary btn-lg">回到大廳</button>
+            <button id="btn-back-lobby" class="btn btn-primary btn-lg">回大廳</button>
           </div>
         </div>
       </section>
@@ -405,56 +405,56 @@
     <div id="rules-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
       <div class="card modal-card">
         <div class="subpage-header">
-          <h2 id="rules-modal-title">《猜規則》玩法說明</h2>
+          <h2 id="rules-modal-title">規則說明</h2>
           <button id="btn-close-rules" class="btn btn-ghost btn-sm">關閉 ✕</button>
         </div>
         <div class="rules-modal-body">
           <section class="rule-doc-sec">
-            <h4>1. 遊戲目標</h4>
-            <p>每場會從 <strong>103 條固定規則</strong>（<code>+1～+17</code>、<code>−1～−17</code>、<code>×−17～×17</code> 含 <code>×0</code>、<code>÷−17～÷−1, ÷1～÷17</code>）抽出隱藏組合（<strong>預設 4 條</strong>，私人房／單人可選 <strong>1～5 條</strong>；同類型最多 2 條）並隨機排序，搭配一個<strong>非零整數</strong>作為初始數字。</p>
-            <p>第 1 輪開局就會公開「初始數字」與「無出招時的基礎運算結果」。誰能最快推導出<strong>全部隱藏規則與正確順序</strong>，就能拿下高額分數終結比賽！</p>
+            <h4>1. 基本規則</h4>
+            <p>題庫共有 <strong>103 條規則</strong>（<code>+1～+17</code>、<code>−1～−17</code>、<code>×−17～×17</code> 含 <code>×0</code>、<code>÷−17～÷−1, ÷1～÷17</code>）。每場抽出隱藏規則（<strong>預設 4 條</strong>，私人房／單人可選 <strong>1～5 條</strong>；同類型最多 2 條）並隨機排序，搭配一個<strong>非零整數</strong>作為初始數字。</p>
+            <p>開局第 1 輪會公開「初始數字」與「未加入任何猜測的基礎結果」。只要猜出全部隱藏規則與正確順序即可獲勝。</p>
           </section>
           <section class="rule-doc-sec">
-            <h4>2. 出招如何影響當輪結果</h4>
+            <h4>2. 單一猜測的影響</h4>
             <ul>
-              <li><strong>猜中謎底裡的規則</strong>：該條隱藏規則在<strong>本輪暫停</strong>（多人猜中同一條也只暫停一次），下一輪自動恢復。</li>
-              <li><strong>猜錯規則</strong>：該規則會<strong>依玩家出招順序</strong>接在未暫停的隱藏規則之後參與計算。</li>
-              <li><strong>本輪不出招</strong>：不暫停也不增加任何運算。</li>
-              <li><strong>運算規則</strong>：每輪皆從「初始數字」重新起算，嚴格依序執行（不先乘除後加減），無法整除時以<strong>約分後分數</strong>顯示。</li>
+              <li><strong>猜中</strong>：該條隱藏規則在<strong>本輪暫停</strong>（多人猜中同一條只暫停一次），下一輪恢復。</li>
+              <li><strong>猜錯</strong>：該規則會<strong>依玩家順序</strong>接在未暫停的隱藏規則後面一起計算。</li>
+              <li><strong>不猜</strong>：不暫停也不增加任何運算。</li>
+              <li><strong>計算順序</strong>：每輪皆從初始數字重新起算，嚴格依序執行（不先乘除後加減），無法整除時以<strong>約分後分數</strong>顯示。</li>
             </ul>
           </section>
           <section class="rule-doc-sec">
-            <h4>3. 回合與計分</h4>
+            <h4>3. 時間與計分</h4>
             <ul>
-              <li>每輪固定 <strong>120 秒</strong>，倒數結束後統一結算。</li>
-              <li>單一猜測命中：<strong>+1 分</strong>；猜錯或不出招：<strong>0 分</strong>（不倒扣）。</li>
-              <li>謎底全中（全部欄位填滿且順序一致）：<strong>+15 分</strong>並結束對局；未填滿一律判錯。</li>
-              <li>對戰期間<strong>隱藏所有分數</strong>，結算時才揭曉排名與謎底。</li>
+              <li>每輪固定 <strong>120 秒</strong>，時間到統一結算。</li>
+              <li>猜中一條規則：<strong>+1 分</strong>；猜錯或不猜：<strong>0 分</strong>（不扣分）。</li>
+              <li>完整答案全部正確：<strong>+15 分</strong>並結束遊戲；未填滿全部欄位一律判錯。</li>
+              <li>遊戲中<strong>不顯示分數</strong>，結束後才公開排名與正解。</li>
             </ul>
           </section>
           <section class="rule-doc-sec">
-            <h4>4. 實用技巧</h4>
+            <h4>4. 操作說明</h4>
             <ul>
-              <li><strong>互換順序</strong>：在填寫謎底頁面，<strong>長按任一格並拖移至另一格</strong>即可直接對調。</li>
-              <li><strong>快速排除</strong>：在主畫面或歷輪紀錄點擊任一玩家上輪出招，就能直接劃掉排除不可能的選項。</li>
+              <li><strong>調整順序</strong>：在填寫完整答案頁面，<strong>長按任一格並拖移到另一格</strong>即可直接對調。</li>
+              <li><strong>快速排除</strong>：在主畫面或歷輪紀錄點擊任一玩家上輪猜過的規則，即可直接標記排除。</li>
             </ul>
           </section>
           <section class="rule-doc-sec">
             <h4>5. 算式範例</h4>
             <div class="example-box">
-              <strong>範例 A：隱藏規則依序運算</strong>
-              <p>初始數字 <code>10</code>，謎底順序為 <code>+1</code> → <code>+2</code> → <code>×3</code> → <code>−4</code> → <code>÷5</code>。</p>
-              <p>計算過程：<code>10 → 11 → 13 → 39 → 35 → 7</code>，開局基礎結果為 <strong>7</strong>。</p>
+              <strong>範例 1：依序運算</strong>
+              <p>初始數字 <code>10</code>，隱藏規則為 <code>+1</code> → <code>+2</code> → <code>×3</code> → <code>−4</code> → <code>÷5</code>。</p>
+              <p>計算過程：<code>10 → 11 → 13 → 39 → 35 → 7</code>，基礎結果為 <strong>7</strong>。</p>
             </div>
             <div class="example-box">
-              <strong>範例 B：玩家出招改變結果</strong>
-              <p>初始數字 <code>10</code>、謎底順序 <code>+1, +2, +3, +4, +5</code>。</p>
-              <p>玩家依序出招：玩家 1 <code>+3</code>（命中暫停）、玩家 2 <code>×3</code>（猜錯加入）、玩家 3 <code>+1</code>（命中暫停）、玩家 4 <code>×6</code>（猜錯加入）。</p>
+              <strong>範例 2：玩家猜測改變結果</strong>
+              <p>初始數字 <code>10</code>、隱藏規則 <code>+1, +2, +3, +4, +5</code>。</p>
+              <p>玩家依序猜測：玩家 1 <code>+3</code>（猜中暫停）、玩家 2 <code>×3</code>（猜錯加入）、玩家 3 <code>+1</code>（猜中暫停）、玩家 4 <code>×6</code>（猜錯加入）。</p>
               <p>計算過程：<code>+1</code> 與 <code>+3</code> 暫停，先算未暫停的 <code>+2, +4, +5</code>（<code>10 + 2 + 4 + 5 = 21</code>），再接上猜錯的 <code>×3</code>、<code>×6</code> → <code>21 × 3 × 6 = 378</code>。</p>
             </div>
             <div class="example-box">
-              <strong>範例 C：分數表示</strong>
-              <p>若算式出現 <code>10 ÷ 3</code>，會直接顯示為約分後的 <strong>10/3</strong>（或如 <code>−7/2</code>），不轉小數。</p>
+              <strong>範例 3：分數顯示</strong>
+              <p>若出現 <code>10 ÷ 3</code>，會直接顯示為約分後的 <strong>10/3</strong>（或如 <code>−7/2</code>），不轉小數。</p>
             </div>
           </section>
         </div>

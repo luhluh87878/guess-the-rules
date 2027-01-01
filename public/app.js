@@ -59,10 +59,10 @@ function toggleExcludeRule(ruleId) {
   const label = getRuleById(ruleId)?.label || ruleId;
   if (state.excludedRules.has(ruleId)) {
     state.excludedRules.delete(ruleId);
-    showToast(`已恢復：${label}`);
+    showToast(`已取消排除：${label}`);
   } else {
     state.excludedRules.add(ruleId);
-    showToast(`已劃掉：${label}`);
+    showToast(`已排除：${label}`);
   }
   if (state.room?.status === 'playing') {
     renderGameView(state.room);
@@ -281,7 +281,7 @@ function renderRoom() {
 }
 
 function renderWaitingRoom(room) {
-  const modeNames = { public: '快速配對', private: '私人房間', solo: '單人練習' };
+  const modeNames = { public: '隨機配對', private: '私人房間', solo: '單人模式' };
   const rc = room.ruleCount || 4;
   $('waiting-mode-label').textContent = `${modeNames[room.mode] || room.mode} · 數字範圍 ${room.minInitial}～${room.maxInitial} · ${rc} 條規則`;
 
@@ -324,7 +324,7 @@ function renderWaitingRoom(room) {
     if (isHost && p.id !== state.clientId) {
       const kickBtn = document.createElement('button');
       kickBtn.className = 'btn btn-ghost btn-sm';
-      kickBtn.textContent = '請離';
+      kickBtn.textContent = '踢除';
       kickBtn.onclick = () => send({ type: 'kick_player', targetId: p.id });
       card.appendChild(kickBtn);
     }
@@ -340,13 +340,13 @@ function renderGameView(room) {
   $('hud-rule-count').textContent = `${room.ruleCount || 4} 條`;
   $('hud-round-label').textContent = `第 ${room.roundNumber} 輪`;
   const latestRound = room.rounds[room.rounds.length - 1];
-  $('hud-result-label').textContent = latestRound ? `第 ${latestRound.roundNumber} 輪結果` : '開局基準值';
+  $('hud-result-label').textContent = latestRound ? `第 ${latestRound.roundNumber} 輪結果` : '基礎結果';
   $('hud-latest-result').textContent = latestRound
     ? latestRound.result.display
     : (room.baselineResult?.display ?? '--');
 
-  $('role-badge').textContent = isSpectator ? '旁觀中' : '對戰中';
-  $('spectator-count-label').textContent = `旁觀 ${room.spectatorCount}`;
+  $('role-badge').textContent = isSpectator ? '觀戰中' : '遊戲中';
+  $('spectator-count-label').textContent = `觀戰 ${room.spectatorCount}`;
 
   // Hide player-only nav buttons for spectators
   $('btn-nav-single').classList.toggle('hidden', isSpectator);
@@ -360,7 +360,7 @@ function renderGameView(room) {
   listEl.innerHTML = '';
 
   if (latestRound) {
-    $('main-order-sub').textContent = `第 ${latestRound.roundNumber} 輪各玩家出招（點擊規則可快速排除）`;
+    $('main-order-sub').textContent = `第 ${latestRound.roundNumber} 輪各玩家猜測（點規則可排除）`;
   } else {
     $('main-order-sub').textContent = `第 ${room.roundNumber} 輪進行中`;
   }
@@ -379,16 +379,16 @@ function renderGameView(room) {
     if (latestRound) {
       const prevSub = latestRound.submissions.find(s => s.playerId === pid);
       if (isSpectator) {
-        choiceText = prevSub?.singleStatus === 'none' ? '上輪：不出招' : '上輪：已出招';
+        choiceText = prevSub?.singleStatus === 'none' ? '上輪：不猜' : '上輪：已猜測';
       } else {
         prevRuleId = prevSub?.singleGuess || null;
-        const prevRule = prevRuleId ? getRuleById(prevRuleId)?.label : '不出招';
+        const prevRule = prevRuleId ? getRuleById(prevRuleId)?.label : '不猜';
         choiceText = `上輪：${prevRule}`;
         hasChoiceStyle = Boolean(prevRuleId);
       }
     }
 
-    const statusSuffix = p.forfeited ? ' (已離場)' : !p.online && !p.isAi ? ' (離線)' : '';
+    const statusSuffix = p.forfeited ? ' (已退出)' : !p.online && !p.isAi ? ' (離線)' : '';
     const leftDiv = document.createElement('div');
     leftDiv.innerHTML = `<span class="order-num">${idx + 1}</span><strong>${escapeHtml(p.name)}</strong><span class="muted small">${statusSuffix}</span>`;
 
@@ -397,7 +397,7 @@ function renderGameView(room) {
     pill.className = `choice-pill ${hasChoiceStyle ? 'chosen' : ''} ${!isSpectator && prevRuleId ? 'clickable' : ''} ${isExcluded ? 'excluded' : ''}`;
     pill.textContent = choiceText;
     if (!isSpectator && prevRuleId) {
-      pill.title = isExcluded ? '點擊恢復' : '點擊劃掉排除';
+      pill.title = isExcluded ? '點擊取消排除' : '點擊排除';
       pill.onclick = () => toggleExcludeRule(prevRuleId);
     }
 
@@ -410,14 +410,14 @@ function renderGameView(room) {
 
   // Update Nav Tile Status Subtitles & Right-side single-guess pill
   if (!isSpectator && room.me) {
-    const sg = room.me.singleGuess ? getRuleById(room.me.singleGuess)?.label : '不出招';
-    $('nav-single-status').textContent = `本輪：${sg}`;
+    const sg = room.me.singleGuess ? getRuleById(room.me.singleGuess)?.label : '不猜';
+    $('nav-single-status').textContent = `這輪：${sg}`;
     const rc = room.ruleCount || 4;
     const filledCount = state.fullDraftLocal.filter(Boolean).length;
-    $('nav-full-status').textContent = `草稿 ${filledCount} / ${rc} · ${room.me.fullSubmittedThisRound ? '已鎖定' : '未鎖定'}`;
-    $('nav-exclude-status').textContent = `已劃掉 ${state.excludedRules.size} 條`;
+    $('nav-full-status').textContent = `草稿 ${filledCount} / ${rc} · ${room.me.fullSubmittedThisRound ? '已送出' : '未送出'}`;
+    $('nav-exclude-status').textContent = `已排除 ${state.excludedRules.size} 條`;
   }
-  $('nav-hista-status').textContent = `共 ${1 + room.rounds.length} 筆紀錄`;
+  $('nav-hista-status').textContent = `共 ${1 + room.rounds.length} 筆`;
   if (!isSpectator && room.me) {
     const totalCombos = room.rounds.reduce((acc, r) => acc + (r.anonymousFullCombos?.length || 0), 0);
     $('nav-histb-status').textContent = `共 ${totalCombos} 組`;
@@ -436,8 +436,8 @@ function renderReferenceCalc(room, latestRound, isSpectator) {
   const badgeEl = $('ref-calc-badge');
 
   if (!latestRound || !room.baselineResult) {
-    badgeEl.textContent = '等待首輪';
-    formulaEl.innerHTML = '<span class="muted small">第 1 輪結束後顯示</span>';
+    badgeEl.textContent = '第 1 輪結算後顯示';
+    formulaEl.innerHTML = '<span class="muted small">第 1 輪結算後顯示</span>';
     return;
   }
 
@@ -465,7 +465,7 @@ function renderReferenceCalc(room, latestRound, isSpectator) {
 
 function renderSinglePicker() {
   const currentGuess = state.room?.me?.singleGuess || null;
-  const currentLabel = currentGuess ? getRuleById(currentGuess)?.label : '不出招';
+  const currentLabel = currentGuess ? getRuleById(currentGuess)?.label : '不猜';
   $('single-current-pill').textContent = `目前：${currentLabel}`;
 
   const q = state.singleSearch.trim().toLowerCase();
@@ -482,7 +482,7 @@ function renderSinglePicker() {
     btn.onclick = () => {
       if (state.excludedRules.has(r.id)) return;
       send({ type: 'submit_single', ruleId: r.id });
-      showToast(`已選定：${r.label}`);
+      showToast(`已選擇：${r.label}`);
       showSubview('main');
     };
     grid.appendChild(btn);
@@ -490,7 +490,7 @@ function renderSinglePicker() {
 }
 
 function renderExcludePicker() {
-  $('exclude-count-pill').textContent = `已劃掉 ${state.excludedRules.size} 條`;
+  $('exclude-count-pill').textContent = `已排除 ${state.excludedRules.size} 條`;
   const q = state.excludeSearch.trim().toLowerCase();
   const filtered = RULES.filter(r => (q ? r.searchTokens.includes(q) : r.op === state.excludeOpTab));
 
@@ -513,9 +513,9 @@ function renderFullEditor() {
   }
   if (state.activeSlotIdx >= ruleCount) state.activeSlotIdx = ruleCount - 1;
 
-  $('full-editor-title').textContent = `填寫謎底（${ruleCount} 條）`;
+  $('full-editor-title').textContent = `填寫完整答案（${ruleCount} 條）`;
   const isLocked = Boolean(state.room?.me?.fullSubmittedThisRound);
-  $('full-round-badge').textContent = isLocked ? '已鎖定（可隨時修改）' : '尚未鎖定';
+  $('full-round-badge').textContent = isLocked ? '已送出（可修改）' : '尚未送出';
 
   const container = $('full-slots');
   container.style.setProperty('--slot-count', String(ruleCount));
@@ -695,10 +695,10 @@ function renderHistoryA() {
   if (state.histRoundA === 0) {
     $('hist-a-body').innerHTML = `
       <div class="hist-result-banner">
-        <span>開局基準值（初始數字 ${state.room?.initialValue ?? '--'}）</span>
+        <span>基礎結果（初始數字 ${state.room?.initialValue ?? '--'}）</span>
         <strong style="font-size:1.5rem; color:#567360">${state.room?.baselineResult?.display ?? '--'}</strong>
       </div>
-      <p class="muted">初始數字依序套用 ${state.room?.ruleCount || 4} 條謎底規則後的結果。</p>
+      <p class="muted">初始數字依序套用 ${state.room?.ruleCount || 4} 條隱藏規則的結果。</p>
     `;
     return;
   }
@@ -722,15 +722,15 @@ function renderHistoryA() {
 
     const ruleId = !isSpectator ? (s.singleGuess || null) : null;
     const ruleLabel = isSpectator
-      ? (s.singleStatus === 'none' ? '不出招' : '已出招')
-      : (ruleId ? getRuleById(ruleId)?.label : '不出招');
+      ? (s.singleStatus === 'none' ? '不猜' : '已猜測')
+      : (ruleId ? getRuleById(ruleId)?.label : '不猜');
     const isExcluded = ruleId && state.excludedRules.has(ruleId);
 
     const pill = document.createElement('span');
     pill.className = `choice-pill ${ruleId ? 'chosen clickable' : ''} ${isExcluded ? 'excluded' : ''}`;
     pill.textContent = ruleLabel;
     if (ruleId) {
-      pill.title = isExcluded ? '點擊恢復' : '點擊劃掉排除';
+      pill.title = isExcluded ? '點擊取消排除' : '點擊排除';
       pill.onclick = () => toggleExcludeRule(ruleId);
     }
 
@@ -746,8 +746,8 @@ function renderHistoryB() {
   sel.innerHTML = '';
 
   if (rounds.length === 0) {
-    sel.innerHTML = '<option>等待首輪</option>';
-    $('hist-b-body').innerHTML = '<p class="muted">第 1 輪結束後顯示各方猜過的完整組合。</p>';
+    sel.innerHTML = '<option>第 1 輪結算後顯示</option>';
+    $('hist-b-body').innerHTML = '<p class="muted">第 1 輪結算後顯示大家猜過的完整答案。</p>';
     return;
   }
 
@@ -767,7 +767,7 @@ function renderHistoryB() {
   const combos = round.anonymousFullCombos || [];
 
   const combosHtml = combos.length === 0
-    ? '<p class="muted small">本輪無人提交完整組合。</p>'
+    ? '<p class="muted small">這輪沒有人送出完整答案。</p>'
     : combos
         .map((combo, idx) => {
           const pills = combo
@@ -784,14 +784,14 @@ function renderHistoryB() {
       .map((id, idx) => `<span class="choice-pill ${id ? 'chosen' : ''}">${idx + 1}. ${id ? getRuleById(id)?.label : '空'}</span>`)
       .join('');
     myHtml = `
-      <div class="combo-group-title">我的出題紀錄（<span class="${myEntry.fullCorrect ? 'status-hit' : 'status-miss'}">${myEntry.fullCorrect ? '全中 +15' : '未中 0'}</span>）</div>
+      <div class="combo-group-title">我這輪送出的答案（<span class="${myEntry.fullCorrect ? 'status-hit' : 'status-miss'}">${myEntry.fullCorrect ? '答對 +15' : '答錯 0'}</span>）</div>
       <div class="combo-row">${mySlots}</div>
     `;
   }
 
   $('hist-b-body').innerHTML = `
     <div class="hist-result-banner">
-      <span>第 ${round.roundNumber} 輪完整組合</span>
+      <span>第 ${round.roundNumber} 輪完整答案</span>
       <span class="badge">${combos.length} 組</span>
     </div>
     ${combosHtml}
@@ -815,9 +815,9 @@ function renderEndedView(room) {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>#${r.rank}</strong></td>
-      <td>${escapeHtml(r.name)}${r.forfeited ? ' (已離場)' : ''}</td>
+      <td>${escapeHtml(r.name)}${r.forfeited ? ' (已退出)' : ''}</td>
       <td><strong>${r.score}</strong></td>
-      <td>${r.crackedRound ? `第 ${r.crackedRound} 輪` : '未破關'}</td>
+      <td>${r.crackedRound ? `第 ${r.crackedRound} 輪` : '未猜對'}</td>
       <td>${r.hitCount} 次</td>
       <td>${r.fullSubmitCount} 次</td>
     `;
@@ -942,7 +942,7 @@ $('exclude-search').addEventListener('input', e => {
 
 $('btn-clear-exclude').onclick = () => {
   state.excludedRules.clear();
-  showToast('已復原所有排除項目');
+  showToast('已全部取消排除');
   if (state.room?.status === 'playing') {
     renderGameView(state.room);
   }
@@ -964,7 +964,7 @@ $('single-search').addEventListener('input', e => {
 
 $('btn-no-guess').onclick = () => {
   send({ type: 'submit_single', ruleId: null });
-  showToast('本輪不出招');
+  showToast('已選擇：不猜');
   showSubview('main');
 };
 
@@ -991,7 +991,7 @@ $('btn-clear-full').onclick = () => {
 
 $('btn-submit-full').onclick = () => {
   send({ type: 'submit_full', slots: state.fullDraftLocal });
-  showToast('已鎖定本輪謎底');
+  showToast('已送出完整答案');
   showSubview('main');
 };
 
